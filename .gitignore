@@ -1,0 +1,34 @@
+#Archivos Conexión
+api/config.php
+respaldo-diario-bd/letsgo.php
+
+#Carpeta de pruebas
+Pruebas/ 
+uploads/
+avatar/
+productos/
+carrusel/
+Portadas/
+Produccion/
+
+#Importadores
+importar_plazas.php
+importar_sucursales.php
+importar_usuarios.php
+admin_importar_sucursales.php
+
+#ArchivosParaPruebasLocales
+mails/mail_notificacion_admins_oc_local.php
+mails/mail_notificacion_logistica_local.php
+mails/mail_solicitud_oc_local.php
+
+
+#CSV
+*.csv
+
+#Imagenes solo local
+gsp6pro1.png
+rc171.png
+tlog1001.png 
+Firma_old.jpeg
+usr_6aa33cb14b16d.jpg

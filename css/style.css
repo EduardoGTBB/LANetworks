@@ -1,0 +1,736 @@
+/* 1. El contenedor padre ahora controla la posición en la pantalla */
+#back-top {
+    position: fixed;
+    right: 30px;
+    bottom: 20px;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+}
+
+/* 2. El diseño del botón verde */
+#back-top>a {
+    background-color: #25D366;
+    color: #fff !important;
+    height: 70px;
+    width: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    box-shadow: 0 4px 12px rgba(37, 211, 102, 0.4);
+    transition: all 0.3s ease;
+    text-decoration: none;
+}
+
+#back-top>a i {
+    font-size: 45px !important;
+}
+
+#back-top>a:hover {
+    background-color: #1ebe57;
+    transform: scale(1.1);
+    color: #fff !important;
+}
+
+/* 3. El diseño del Globo de Mensaje (Tooltip) */
+.whatsapp-tooltip {
+    position: absolute;
+    right: 75px;
+    background-color: #fff;
+    color: #333;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    white-space: nowrap;
+
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(15px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+}
+
+.whatsapp-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -6px;
+    transform: translateY(-50%);
+    border-width: 6px 0 6px 6px;
+    border-style: solid;
+    border-color: transparent transparent transparent #fff;
+}
+
+#back-top:hover .whatsapp-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0);
+}
+
+/* --- Estilos del Botón Volver Arriba --- */
+#btnBackToTop {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    z-index: 9999;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: none;
+    /* Oculto por defecto, se muestra vía JS */
+    align-items: center;
+    justify-content: center;
+    opacity: 0.8;
+    transition: opacity 0.3s ease, transform 0.2s ease;
+}
+
+#btnBackToTop:hover {
+    opacity: 1;
+    transform: scale(1.1);
+    /* Efecto de crecimiento al pasar el mouse */
+}
+
+/* ✨ UX: Elevación dinámica para el Portal B2B (Evita chocar con WhatsApp) */
+#btnBackToTop.btn-back-top-b2b {
+    bottom: 110px !important;
+    /* Lo sube exactamente por encima del ícono de WA */
+}
+
+/* --- Estilos del Botón Volver Arriba (Modal) --- */
+#btnBackToTopModal {
+    position: absolute;
+    /* ✨ CLAVE: Absolute lo encierra dentro de la caja del modal */
+    bottom: 25px;
+    /* Distancia desde el borde inferior de la caja blanca */
+    left: 30px;
+    /* ✨ CLAVE: Alineado a la zona izquierda, lejos de los botones de acción */
+    z-index: 1060;
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    display: none;
+    /* Controlado por el JS */
+    align-items: center;
+    justify-content: center;
+    opacity: 0.9;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    /* Sombra elegante */
+    transition: all 0.3s ease;
+}
+
+#btnBackToTopModal:hover {
+    opacity: 1;
+    transform: scale(1.1);
+    background-color: #0d6efd;
+    /* Forzamos el azul de Bootstrap al pasar el mouse */
+    color: #fff;
+}
+
+/* >>> ============================================== */
+/* >>>              INICIO MULTISELECT                */
+/* >>> ============================================== */
+
+/* 1. MATA EL BLOQUEO DE ALTURA DE BOOTSTRAP (form-control y form-select) */
+span.select2.select2-container.form-select,
+span.select2.select2-container.form-control {
+    height: auto !important;
+    min-height: 42px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    background-image: none !important;
+    /* Quita la flechita nativa del select de Bootstrap */
+}
+
+/* 2. LA CAJA GRIS REAL (Donde está el borde) */
+.select2-container--default .select2-selection--multiple {
+    display: block !important;
+    height: auto !important;
+    min-height: 42px !important;
+    padding: 4px 6px !important;
+    border: 1px solid #ced4da !important;
+    border-radius: 4px !important;
+    background-color: #fff !important;
+    overflow: hidden !important;
+    /* CRÍTICO: Fuerza a la caja gris a envolver absolutamente todo su contenido */
+}
+
+/* 3. EL CONTENEDOR INTERNO UL (Flexbox) */
+.select2-container--default .select2-selection--multiple .select2-selection__rendered {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 0 2px 0 !important;
+    /* Respiro en la parte inferior para que el textarea no choque */
+    gap: 6px !important;
+    list-style: none !important;
+}
+
+/* 4. LAS ETIQUETAS (Pastillas) */
+.select2-container--default .select2-selection--multiple .select2-selection__choice {
+    margin: 0 !important;
+    padding: 3px 8px !important;
+    display: inline-flex !important;
+    flex-direction: row-reverse !important;
+    /* MAGIA: Mueve la "x" a la derecha */
+    align-items: center !important;
+    background-color: #f0f2f5 !important;
+    /* Fondo gris claro limpio */
+    border: 1px solid #ced4da !important;
+    border-radius: 4px !important;
+    gap: 12px !important;
+    /* Espacio perfecto entre el nombre y la X */
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice__display {
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    color: #495057 !important;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    position: relative !important;
+    color: #6c757d !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+    font-weight: bold !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+    color: #dc3545 !important;
+    background: transparent !important;
+}
+
+/* 4.3 Ocultar iconos rotos o pseudo-elementos fantasma de la plantilla */
+.select2-container--default .select2-selection--multiple .select2-selection__choice__remove::before,
+.select2-container--default .select2-selection--multiple .select2-selection__choice__remove::after,
+.select2-container--default .select2-selection--multiple .select2-selection__choice__display::before,
+.select2-container--default .select2-selection--multiple .select2-selection__choice__display::after {
+    display: none !important;
+}
+
+/* 5. EL ESPACIO DEL TEXTAREA */
+.select2-container--default .select2-selection--multiple .select2-search--inline {
+    display: inline-flex !important;
+    flex: 1 1 10px !important;
+    height: 26px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    float: none !important;
+    align-items: center !important;
+}
+
+/* 6. EL TEXTAREA (CURSOR) */
+.select2-container--default .select2-selection--multiple .select2-search__field,
+.modal .select2-search__field {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 24px !important;
+    line-height: 24px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    color: #495057 !important;
+    -webkit-text-fill-color: #495057 !important;
+    caret-color: #000 !important;
+    resize: none !important;
+    text-align: left !important;
+    direction: ltr !important;
+    box-shadow: none !important;
+}
+
+/* 7. PLACEHOLDER */
+.select2-container--default .select2-selection--multiple .select2-search__field::placeholder {
+    color: #adb5bd !important;
+    -webkit-text-fill-color: #adb5bd !important;
+    text-align: left !important;
+
+}
+
+/* 8. Borde de la caja de búsqueda SOLO afectará al modal de Plazas */
+#modalPlaza .select2-container--default .select2-search--dropdown .select2-search__field {
+    border: 1px solid #ced4da !important;
+    border-radius: 5px !important;
+    padding: 6px 10px !important;
+    background-color: #fdfdfd !important;
+}
+
+/* 9. Efecto Focus SOLO afectará al modal de Plazas */
+#modalPlaza .select2-container--default .select2-search--dropdown .select2-search__field:focus {
+    border-color: #17c653 !important;
+    box-shadow: 0 0 0 0.25rem rgba(23, 198, 83, 0.25) !important;
+    outline: none !important;
+}
+
+/* 10. Engrosar la caja principal SOLO dentro de las tablas de partidas */
+#tab_logic .select2-container--bootstrap-5 .select2-selection--single,
+#tab_logic_edit .select2-container--bootstrap-5 .select2-selection--single {
+    min-height: 42px !important;
+    padding: 4px 12px !important;
+    border: 1px solid #ced4da !important;
+    border-radius: 5px !important;
+}
+
+/* 11. Centrar verticalmente el texto y EVITAR QUE TAPE LA FLECHA (Puntos suspensivos) */
+#tab_logic .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered,
+#tab_logic_edit .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+    color: #495057 !important;
+    padding-right: 35px !important;
+    /* 👈 Muro de contención para proteger la flecha */
+    text-overflow: ellipsis !important;
+    /* 👈 Agrega los ... al final */
+    white-space: nowrap !important;
+    /* 👈 Impide que la tabla se haga gruesa */
+    overflow: hidden !important;
+    display: block !important;
+}
+
+/* 12. Centrar verticalmente la flecha de la derecha */
+#tab_logic .select2-container--bootstrap-5 .select2-selection--single .select2-selection__arrow,
+#tab_logic_edit .select2-container--bootstrap-5 .select2-selection--single .select2-selection__arrow {
+    height: 40px !important;
+    top: 0 !important;
+}
+
+/* 13. Forzar borde gris en el cuadro de búsqueda EXCLUSIVAMENTE dentro del modal de edición */
+#modalEditarCotizacion .select2-search--dropdown .select2-search__field,
+#modalEditarCotizacionTemp .select2-search--dropdown .select2-search__field {
+    border: 1px solid #ced4da !important;
+    border-radius: 5px !important;
+    padding: 6px 12px !important;
+    background-color: #ffffff !important;
+}
+
+#modalEditarCotizacion .select2-search--dropdown .select2-search__field:focus,
+#modalEditarCotizacionTemp .select2-search--dropdown .select2-search__field:focus {
+    border-color: #86b7fe !important;
+    outline: 0 !important;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25) !important;
+}
+
+/* 14. Listado Multilínea: Permitir leer todo el texto en las opciones al desplegar */
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__option {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    line-height: 1.4 !important;
+}
+
+/* >>> ============================================== */
+/* >>>        MOTOR DE IDENTIDAD CORPORATIVA LAN      */
+/* >>> ============================================== */
+
+/* 🟢 OPCIÓN 1: Corporativo Clásico (Tonos Originales de tu diseño) [ACTIVA] */
+:root {
+    --lan-primary: #28395a;
+    --lan-accent: #44b4f4;
+    --lan-bg-body: #eff6ff;
+    --lan-text-main: #1e293b;
+    --lan-text-muted: #64748b;
+    --lan-accent-rgb: 68, 180, 244;
+}
+/* 2. TEXTOS E ICONOS PRIMARIOS (Menú, links, iconos) */
+.text-primary,
+.feather-primary {
+    /* ✨ FIX: Cambiamos bg-body (fondo claro) por primary (Azul oscuro corporativo) */
+    color: var(--lan-primary) !important;
+}
+
+/* Opcional: Creamos una clase accent por si en el futuro quieres usar el azul celeste brillante de forma segura */
+.text-accent {
+    color: var(--lan-accent) !important;
+}
+
+/* =========================================================
+   🚀 REGLAS DE ESTILO B2B (Se adaptan a la paleta activa)
+   ========================================================= */
+
+/* Sobreescritura global de la plantilla */
+body,
+.nxl-content {
+    background-color: var(--lan-bg-body) !important;
+    color: var(--lan-text-muted) !important;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.text-dark,
+.card-title {
+    color: var(--lan-text-main) !important;
+}
+
+/* 1. BOTONES PRINCIPALES Y HOVER */
+.btn-primary {
+    background-color: var(--lan-primary) !important;
+    border-color: var(--lan-primary) !important;
+    color: #ffffff !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--lan-accent) !important;
+    border-color: var(--lan-accent) !important;
+    box-shadow: 0 4px 10px rgba(var(--lan-accent-rgb), 0.4) !important;
+}
+
+/* 2. TEXTOS E ICONOS PRIMARIOS (Menú, links, iconos) */
+/* .text-primary,
+.feather-primary {
+    color: var(--lan-bg-body) !important;
+} */
+
+/* 3. MODALES Y TARJETAS (Cabeceras) */
+.modal-header.bg-primary,
+.card-header.bg-primary,
+.bg-primary {
+    background-color: var(--lan-primary) !important;
+}
+
+/* 4. RADIO BUTTONS Y CHECKBOXES */
+.form-check-input:checked {
+    background-color: var(--lan-accent) !important;
+    border-color: var(--lan-accent) !important;
+}
+
+/* 5. BORDES ACTIVOS (Inputs al hacer clic) */
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--lan-accent) !important;
+    box-shadow: 0 0 0 0.25rem rgba(var(--lan-accent-rgb), 0.25) !important;
+}
+
+/* 6. FONDOS SUAVES (Badges, cajitas de iconos o datatables) */
+.bg-soft-primary {
+    background-color: rgba(var(--lan-accent-rgb), 0.12) !important;
+    color: var(--lan-primary) !important;
+}
+
+/* 7. BORDES (Cards o divisiones primarias) */
+.border-primary {
+    border-color: var(--lan-primary) !important;
+}
+
+/* =========================================================
+    ✨ ESTILOS SELECT2 UNIVERSALES - PALETA CORPORATIVA
+   ======================================================== */
+
+/* 1. Elemento que YA ESTÁ seleccionado (cuando NO pasas el mouse) */
+.select2-container .select2-results__option[aria-selected="true"] {
+    background-color: rgba(var(--lan-accent-rgb), 0.12) !important;
+    color: var(--lan-primary) !important;
+    font-weight: bold !important;
+}
+
+/* 2. Elemento iluminado al pasar el ratón (Hover) */
+.select2-container .select2-results__option--highlighted[aria-selected],
+.select2-container .select2-results__option--highlighted[aria-selected="true"] {
+    background-color: var(--lan-accent) !important;
+    color: #ffffff !important;
+}
+
+/* 3. Borde iluminado de la caja EXTERIOR (Resplandor fino y elegante) */
+.select2-container--open .select2-selection,
+.select2-container--focus .select2-selection {
+    border-color: var(--lan-accent) !important;
+    box-shadow: 0 0 0 0.15rem rgba(var(--lan-accent-rgb), 0.25) !important;
+    outline: 0 !important;
+}
+
+/* 4. 🚨 CORRECCIÓN: Quitar el cuadro interior raro al escribir en multi-selects */
+.select2-selection--multiple .select2-search__field,
+.select2-selection--multiple .select2-search__field:focus {
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    background-color: transparent !important;
+}
+
+/* 5. Buscador interno de los Selects normales (El que se despliega) */
+.select2-dropdown .select2-search__field:focus {
+    border: 1px solid var(--lan-accent) !important;
+    box-shadow: 0 0 0 0.15rem rgba(var(--lan-accent-rgb), 0.25) !important;
+    outline: none !important;
+}
+
+/* 6. Aseguramos que el texto por defecto respete el color oscuro */
+.select2-container .select2-results__option {
+    color: var(--lan-text-main) !important;
+}
+
+/* =========================================================
+   ✨ LIMPIEZA DE INPUTS NUMÉRICOS (Ocultar flechas/spinners)
+   ========================================================= */
+
+/* Chrome, Safari, Edge, Opera */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* =========================================================
+   ✨ ESTILOS PESTAÑAS (NAV-PILLS) CORPORATIVAS LAN
+   ========================================================= */
+/* Estado Inactivo (Gris limpio y sobrio) */
+.custom-lan-tab {
+    background-color: #ffffff !important;
+    color: var(--lan-text-muted) !important;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 8px !important;
+    /* Bordes suavemente redondeados */
+    transition: all 0.3s ease !important;
+}
+
+/* Efecto al pasar el cursor (Hover) */
+.custom-lan-tab:hover {
+    border-color: var(--lan-accent) !important;
+    color: var(--lan-primary) !important;
+    transform: translateY(-2px);
+    /* Pequeño salto 3D */
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Estado Activo (Color principal LAN: Azul Oscuro) */
+.custom-lan-tab.active {
+    background-color: var(--lan-primary) !important;
+    color: #ffffff !important;
+    border-color: var(--lan-primary) !important;
+    box-shadow: 0 4px 10px rgba(40, 57, 90, 0.3) !important;
+    /* Sombra corporativa */
+}
+
+#filtro_fecha_tabla:focus,
+#filtro_estatus_tabla:focus,
+.dataTables_filter input:focus {
+    box-shadow: none !important;
+    border-color: #2b3d5b !important;
+    outline: none !important;
+}
+
+/* >>> ============================================== */
+/* >>>           SIDEBAR CAMBIO DE COLOR              */
+/* >>> ============================================== */
+
+/* >>> ============================================== */
+/* >>>           SIDEBAR CAMBIO DE COLOR              */
+/* >>> ============================================== */
+
+/* 1. 🛡️ BLINDAJE DE FONDOS: Forzar color azul en todos los contenedores principales y modos (Incluyendo Colapsado) */
+.custom-blue-sidebar,
+.custom-blue-sidebar .navbar-wrapper,
+.custom-blue-sidebar .navbar-content,
+.custom-blue-sidebar .nxl-navbar,
+.nxl-sidebar-mini .custom-blue-sidebar,
+.nxl-sidebar-mini .custom-blue-sidebar .navbar-wrapper,
+.nxl-sidebar-mini .custom-blue-sidebar .navbar-content,
+.nxl-sidebar-mini .custom-blue-sidebar .nxl-navbar {
+    background-color: #199efb !important;
+    background-image: none !important;
+    border-right: none !important;
+}
+
+/* 2. PROTECCIÓN DEL LOGO (Más grande y rectangular) */
+.custom-blue-sidebar .m-header {
+    background-color: transparent !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 10px !important;
+    height: auto !important; 
+    min-height: 85px !important;
+}
+.custom-blue-sidebar .logo-sidebar-lan {
+    background-color: #ffffff !important;
+    padding: 8px 12px !important; 
+    border-radius: 8px !important;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.15) !important;
+    width: 100% !important; 
+    max-width: 160px !important; 
+    max-height: 60px !important; 
+    object-fit: contain !important;
+    transition: all 0.3s ease !important; 
+}
+
+/* 3. COMPORTAMIENTO: MENÚ COLAPSADO (Mini Sidebar) */
+.nxl-sidebar-mini .custom-blue-sidebar .m-header {
+    padding: 5px !important;
+}
+
+.nxl-sidebar-mini .custom-blue-sidebar .logo-sidebar-lan {
+    padding: 4px !important; 
+    max-height: 40px !important; 
+    max-width: 40px !important;
+    border-radius: 6px !important;
+}
+
+/* Ocultar la firma en modo colapsado para que no se desborde */
+.nxl-sidebar-mini .custom-blue-sidebar .sidebar-footer {
+    display: none !important;
+}
+
+/* ✨ 4. NUEVO: Evitar que el menú flotante se ponga blanco en modo mini */
+.nxl-sidebar-mini .custom-blue-sidebar .nxl-item {
+    background-color: #199efb !important;
+}
+.nxl-sidebar-mini .custom-blue-sidebar .nxl-item:hover,
+.nxl-sidebar-mini .custom-blue-sidebar .nxl-item:focus {
+    background-color: #0f639f !important;
+    box-shadow: 4px 0 15px rgba(0,0,0,0.2) !important;
+}
+
+/* 5. Textos e Íconos Principales (Blancos, 100% estáticos) */
+.custom-blue-sidebar .nxl-link,
+.custom-blue-sidebar .nxl-micon i,
+.custom-blue-sidebar .nxl-arrow i,
+.custom-blue-sidebar .nxl-mtext {
+    color: #ffffff !important;
+    transition: none !important; 
+    transform: none !important;  
+}
+
+/* 6. Subtítulos ("MENÚ") usando el azul claro */
+.custom-blue-sidebar .nxl-caption label {
+    color: #60c0fd !important; 
+    font-weight: 800 !important;
+    letter-spacing: 1px !important;
+}
+
+/* 7. 🛡️ BLINDAJE CONTRA EL GRIS DE BOOTSTRAP (Hover, Activo, Focus y Trigger) */
+.custom-blue-sidebar .nxl-item > .nxl-link:hover,
+.custom-blue-sidebar .nxl-item > .nxl-link:focus,
+.custom-blue-sidebar .nxl-item.active > .nxl-link,
+.custom-blue-sidebar .nxl-item.nxl-trigger > .nxl-link {
+    background-color: #0f639f !important; 
+    color: #ffffff !important;
+    border-radius: 0px !important; 
+    transition: none !important;
+    transform: none !important;
+}
+
+.custom-blue-sidebar .nxl-item > .nxl-link:hover .nxl-micon i,
+.custom-blue-sidebar .nxl-item > .nxl-link:focus .nxl-micon i,
+.custom-blue-sidebar .nxl-item.active > .nxl-link .nxl-micon i,
+.custom-blue-sidebar .nxl-item.nxl-trigger > .nxl-link .nxl-micon i,
+.custom-blue-sidebar .nxl-item > .nxl-link:hover .nxl-arrow i,
+.custom-blue-sidebar .nxl-item > .nxl-link:focus .nxl-arrow i,
+.custom-blue-sidebar .nxl-item.active > .nxl-link .nxl-arrow i,
+.custom-blue-sidebar .nxl-item.nxl-trigger > .nxl-link .nxl-arrow i {
+    color: #ffffff !important;
+}
+
+/* 8. Submenús (Contenedor azul oscuro) */
+.custom-blue-sidebar .nxl-item.nxl-hasmenu .nxl-submenu {
+    background-color: #0f639f !important; 
+    margin: 0 !important;
+    padding: 10px 0 !important;
+    border-radius: 0 !important;
+}
+
+.custom-blue-sidebar .nxl-submenu .nxl-link {
+    color: #e0f2fe !important; 
+    background-color: transparent !important;
+}
+
+.custom-blue-sidebar .nxl-submenu .nxl-item > .nxl-link:hover,
+.custom-blue-sidebar .nxl-submenu .nxl-item.active > .nxl-link {
+    color: #ffffff !important;
+    background-color: #199efb !important; 
+    transition: none !important;
+    transform: none !important;
+}
+
+/* 9. Elimina cualquier flecha rara o fondo extra nativo de Bootstrap/NXL */
+.custom-blue-sidebar .nxl-item.nxl-hasmenu.active > .nxl-link::after,
+.custom-blue-sidebar .nxl-item.nxl-hasmenu.nxl-trigger > .nxl-link::after {
+    display: none !important;
+}
+
+.custom-temp-tab {
+    background-color: #ffffff !important;
+    color: #6c757d !important;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 8px !important;
+    transition: all 0.3s ease !important;
+}
+
+.custom-temp-tab:hover {
+    border-color: #ffc107 !important;
+    color: #ffb800 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05) !important;
+}
+
+.custom-temp-tab.active {
+    background-color: #ffc107 !important;
+    color: #212529 !important; /* Texto oscuro para buen contraste */
+    border-color: #ffc107 !important;
+    box-shadow: 0 4px 10px rgba(255, 193, 7, 0.3) !important;
+}
+
+/* >>> ============================================== */
+/* >>>        CARRUSEL INICIO (INDICADORES DOTS)      */
+/* >>> ============================================== */
+
+.custom-carousel-indicators {
+    background-color: rgba(0, 0, 0, 0.4) !important;
+    border-radius: 20px !important;
+    padding: 8px 15px !important;
+    width: max-content !important;
+    max-width: 90% !important; /* 🛡️ UX: Evita que desborde en celulares */
+    margin-left: auto !important;
+    margin-right: auto !important;
+    margin-bottom: 15px !important;
+    backdrop-filter: blur(2px) !important;
+    flex-wrap: wrap !important; /* 🛡️ UX: Permite que bajen de línea si hay muchas imágenes */
+    gap: 8px !important; /* Separación limpia entre puntos */
+    justify-content: center !important;
+}
+
+/* Transformar las líneas feas a puntos circulares elegantes */
+.custom-carousel-indicators button {
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important; 
+    margin: 0 !important; /* Quitamos márgenes nativos que rompen el diseño */
+    background-color: #ffffff !important;
+    opacity: 0.5 !important;
+    border: none !important;
+    transition: all 0.3s ease !important;
+}
+
+/* Punto activo con color y ligero zoom */
+.custom-carousel-indicators button.active {
+    opacity: 1 !important;
+    background-color: var(--lan-accent) !important; /* Usa tu color azul vibrante */
+    transform: scale(1.4) !important;
+}
