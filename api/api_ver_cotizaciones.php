@@ -16,7 +16,8 @@ header('Content-Type: application/json; charset=utf-8');
 
 try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $es_cliente = isset($_SESSION['id_usuario_cliente']);
+    // $es_cliente = isset($_SESSION['id_usuario_cliente']);
+    $es_cliente = isset($_SESSION['id_usuario_cliente']) && !isset($_SESSION['id_user_admin']);
 
     // ==========================================
     // GET: Leer lista o buscar cotización específica
@@ -137,23 +138,6 @@ try {
                 }
             }
             
-            /* // Si NO es admin, aplicamos el candado estricto
-            if (!$es_admin && $cotizacion_actual && in_array($cotizacion_actual['estatus'], ['Autorizada (información completa)', 'No autorizada'])) {
-                echo json_encode([
-                    'status' => 'error',
-                    'message' => 'Operación denegada. Las cotizaciones marcadas como Ganadas o Perdidas no pueden ser modificadas por tu perfil.'
-                ]);
-                exit;
-            } */
-
-            /* if ($cotizacion_actual && in_array($cotizacion_actual['estatus'], ['Autorizada (información completa)', 'No autorizada'])) {
-                echo json_encode([
-                    'status' => 'error',
-                    'message' => 'Operación denegada. Las cotizaciones marcadas como Ganadas o Perdidas no pueden ser modificadas.'
-                ]);
-                exit;
-            } */
-
             $ids_detalles  = $_POST['id_detalle'] ?? [];
             $productos_ids = $_POST['productos'] ?? [];
             $cantidades    = $_POST['cantidad_cot'] ?? [];
@@ -187,7 +171,7 @@ try {
             $estatus_nuevo = trim($_POST['estatus'] ?? 'Guardado para aprobación');
 
             // 🔒 CANDADO CIBERSEGURIDAD ESTRICTO EN EDICIÓN
-            if (strpos($estatus_nuevo, 'Autorizada') !== false) {
+            /* if (strpos($estatus_nuevo, 'Autorizada') !== false) {
                 $stmtCheckDir = $pdo->prepare("SELECT COUNT(*) FROM domicilio_fiscal WHERE Cotizacion_id = ?");
                 $stmtCheckDir->execute([$id_cotizacion]);
                 $tieneFiscal = $stmtCheckDir->fetchColumn();
@@ -200,6 +184,17 @@ try {
                     echo json_encode([
                         'status' => 'error',
                         'message' => 'ACCESO DENEGADO: No se puede autorizar. Falta la dirección fiscal o hay equipos sin direcciones de envío/certificado.'
+                    ]);
+                    exit;
+                }
+            } */
+           // 🔒 CANDADO CIBERSEGURIDAD ESTRICTO EN EDICIÓN (Solo aplica al Autorizar, nunca al Rechazar)
+            if (str_starts_with($estatus_nuevo, 'Autorizada')) {
+                $validacionDir = validarCotizacionListaParaAutorizar($pdo, $id_cotizacion);
+                if (!$validacionDir['valido']) {
+                    echo json_encode([
+                        'status'  => 'error',
+                        'message' => $validacionDir['message']
                     ]);
                     exit;
                 }
@@ -221,6 +216,17 @@ try {
             ];
 
             updateCotizacion($pdo, $id_cotizacion, $datosCotizacion, $detalles);
+
+            // Eliminar PDF comercial obsoleto al editar la cotización
+            $pdfsAnteriores = glob(__DIR__ . '/../assets/pdf/Cotizaciones/COT_' . $id_cotizacion . '_*.pdf');
+            if ($pdfsAnteriores) {
+                foreach ($pdfsAnteriores as $archivoViejo) {
+                    if (is_file($archivoViejo)) {
+                        unlink($archivoViejo);
+                    }
+                }
+            }
+
             echo json_encode(['status' => 'success', 'message' => 'Cotización actualizada.']);
 
         } elseif ($action === 'eliminar') {
@@ -229,17 +235,6 @@ try {
 
             // Verificamos si es Administrador
             $es_admin = (isset($_SESSION['perfil']) && $_SESSION['perfil'] === 'admin');
-
-            /* if ($cotizacion_actual) {
-                $estatus_actual = $cotizacion_actual['estatus'];
-                if (strpos($estatus_actual, 'Autorizada') !== false || $estatus_actual === 'No autorizada') {
-                    echo json_encode([
-                        'status' => 'error',
-                        'message' => 'Operación denegada. No puedes eliminar una cotización que ya está Autorizada o Rechazada.'
-                    ]);
-                    exit;
-                }
-            } */
 
             if ($cotizacion_actual) {
                 $estatus_actual = $cotizacion_actual['estatus'];
@@ -261,6 +256,16 @@ try {
             // Si hay ruta y el archivo existe en el servidor, lo destruimos (unlink)
             if ($ruta_oc && file_exists(__DIR__ . '/../' . $ruta_oc)) {
                 unlink(__DIR__ . '/../' . $ruta_oc);
+            }
+
+            // Eliminar PDF comercial guardado
+            $pdfsAnteriores = glob(__DIR__ . '/../assets/pdf/Cotizaciones/COT_' . $id . '_*.pdf');
+            if ($pdfsAnteriores) {
+                foreach ($pdfsAnteriores as $archivoViejo) {
+                    if (is_file($archivoViejo)) {
+                        unlink($archivoViejo);
+                    }
+                }
             }
 
             borrarCotizacion($pdo, $id);
@@ -304,7 +309,7 @@ try {
                     }
                     
                     // C. Inyectamos la capa de correos (Aislada por seguridad MVC)
-                    $ruta_mail = __DIR__ . '/../mails/mail_notificacion_logistica_local.php';
+                    $ruta_mail = __DIR__ . '/../mails/mail_notificacion_logistica.php';
                     
                     if (file_exists($ruta_mail)) {
                         require_once $ruta_mail;
@@ -331,16 +336,23 @@ try {
         } elseif ($action === 'cambiar_estatus') {
             $id_cotizacion = (int)($_POST['id_cotizacion'] ?? 0);
             $nuevo_estatus = trim($_POST['estatus'] ?? '');
-            
-            if ($id_cotizacion === 0 || empty($nuevo_estatus)) {
-                echo json_encode(['status' => 'error', 'message' => 'Datos inválidos.']);
+
+            $estatus_permitidos = [
+                'Guardado para aprobación',
+                'Autorizada (sin dirección)',
+                'Autorizada (información completa)',
+                'No autorizada'
+            ];
+
+            if ($id_cotizacion <= 0 || !in_array($nuevo_estatus, $estatus_permitidos, true)) {
+                echo json_encode(['status' => 'error', 'message' => 'Datos o estatus inválidos.']);
                 exit;
             }
 
             // 🛡️ ZERO TRUST BACKEND: Solo Admin o usuario con permiso explícito puede autorizar/rechazar
             $es_admin = (isset($_SESSION['perfil']) && $_SESSION['perfil'] === 'admin');
             $tiene_permiso = false;
-            
+
             if (!$es_admin && isset($_SESSION['id_user_admin'])) {
                 $stmtPerm = $pdo->prepare("SELECT mp_autorizar_cotiz FROM usuarios_admin WHERE id_user_admin = ?");
                 $stmtPerm->execute([$_SESSION['id_user_admin']]);
@@ -352,64 +364,24 @@ try {
                 exit;
             }
 
-            // 🔒 CANDADO CIBERSEGURIDAD ESTRICTO EN EL ONE-CLICK
-            if (strpos($nuevo_estatus, 'Autorizada') !== false) {
-                $stmtCheckDir = $pdo->prepare("SELECT COUNT(*) FROM domicilio_fiscal WHERE Cotizacion_id = ?");
-                $stmtCheckDir->execute([$id_cotizacion]);
-                $tieneFiscal = $stmtCheckDir->fetchColumn();
-
-                $stmtCheckEquipos = $pdo->prepare("SELECT COUNT(*) FROM detalle_cotizacion WHERE Cotizacion_id = ? AND (id_dom_cert IS NULL OR id_dom_envio IS NULL)");
-                $stmtCheckEquipos->execute([$id_cotizacion]);
-                $equiposIncompletos = $stmtCheckEquipos->fetchColumn();
-
-                if ($tieneFiscal == 0 || $equiposIncompletos > 0) {
+            // 🔒 Solo exigimos direcciones completas de equipos al AUTORIZAR (Rechazar pasa directo)
+            if (str_starts_with($nuevo_estatus, 'Autorizada')) {
+                $validacionDir = validarCotizacionListaParaAutorizar($pdo, $id_cotizacion);
+                if (!$validacionDir['valido']) {
                     echo json_encode([
-                        'status' => 'error', 
-                        'message' => 'ACCESO DENEGADO SERVIDOR: La cotización tiene equipos sin dirección o le falta la dirección fiscal. Usa el botón del mapa para completarla.'
+                        'status'  => 'error',
+                        'message' => $validacionDir['message']
                     ]);
                     exit;
                 }
             }
 
-            // ✨ ESTO ESTABA COMENTADO: Se ejecuta la actualización real en BD
             $stmtUpdate = $pdo->prepare("UPDATE cotizacion SET estatus = ? WHERE id_cotizacion = ?");
             $stmtUpdate->execute([$nuevo_estatus, $id_cotizacion]);
 
             echo json_encode(['status' => 'success', 'message' => 'El estatus se ha actualizado correctamente.']);
             exit;
-            /*  $id_cotizacion = (int)($_POST['id_cotizacion'] ?? 0);
-            $nuevo_estatus = trim($_POST['estatus'] ?? '');
-            
-            if ($id_cotizacion === 0 || empty($nuevo_estatus)) {
-                echo json_encode(['status' => 'error', 'message' => 'Datos inválidos.']);
-                exit;
-            }
-
-            // 🔒 CANDADO CIBERSEGURIDAD ESTRICTO EN EL ONE-CLICK
-            if (strpos($nuevo_estatus, 'Autorizada') !== false) {
-                $stmtCheckDir = $pdo->prepare("SELECT COUNT(*) FROM domicilio_fiscal WHERE Cotizacion_id = ?");
-                $stmtCheckDir->execute([$id_cotizacion]);
-                $tieneFiscal = $stmtCheckDir->fetchColumn();
-
-                $stmtCheckEquipos = $pdo->prepare("SELECT COUNT(*) FROM detalle_cotizacion WHERE Cotizacion_id = ? AND (id_dom_cert IS NULL OR id_dom_envio IS NULL)");
-                $stmtCheckEquipos->execute([$id_cotizacion]);
-                $equiposIncompletos = $stmtCheckEquipos->fetchColumn();
-
-                if ($tieneFiscal == 0 || $equiposIncompletos > 0) {
-                    echo json_encode([
-                        'status' => 'error', 
-                        'message' => 'ACCESO DENEGADO SERVIDOR: La cotización tiene equipos sin dirección o le falta la dirección fiscal. Usa el botón del mapa para completarla.'
-                    ]);
-                    exit;
-                }
-            }
-
-            $stmtUpdate = $pdo->prepare("UPDATE cotizacion SET estatus = ? WHERE id_cotizacion = ?");
-            $stmtUpdate->execute([$nuevo_estatus, $id_cotizacion]);
-
-            echo json_encode(['status' => 'success', 'message' => 'El estatus se ha actualizado correctamente.']); */
-            
-        }elseif ($action === 'marcar_entregado') {
+        } elseif ($action === 'marcar_entregado') {
             $id_cotizacion = (int)($_POST['id_cotizacion'] ?? 0);
             
             if ($id_cotizacion === 0) {
@@ -434,7 +406,7 @@ try {
                     $fecha_est = $datosCliente['fecha_estimada_recepcion'] ?? '';
                     
                     // C. Inyectamos motor de correos de forma segura (MVC)
-                    $ruta_mail = __DIR__ . '/../mails/mail_solicitud_oc_local.php';
+                    $ruta_mail = __DIR__ . '/../mails/mail_solicitud_oc.php';
                     
                     if (file_exists($ruta_mail)) {
                         require_once $ruta_mail;
@@ -448,7 +420,7 @@ try {
                 echo json_encode(['status' => 'error', 'message' => 'No se pudo actualizar el estatus en la Base de Datos.']);
             }
             exit;
-        }elseif ($action === 'subir_oc') {
+        } elseif ($action === 'subir_oc') {
             
             // 🛡️ ZERO TRUST: Prevenir subidas si no es un cliente
             if (!$es_cliente) {
@@ -551,7 +523,7 @@ try {
                     $admins = obtenerCorreosAdministradoresLAN($pdo);
                     
                     if (!empty($admins)) {
-                        $ruta_mail = __DIR__ . '/../mails/mail_notificacion_admins_oc_local.php';
+                        $ruta_mail = __DIR__ . '/../mails/mail_notificacion_admins_oc.php';
                         if (file_exists($ruta_mail)) {
                             require_once $ruta_mail;
                             
@@ -566,6 +538,112 @@ try {
                 echo json_encode(['status' => 'success', 'message' => 'Orden de compra guardada/actualizada correctamente.']);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'Error al guardar los datos en BD.']);
+            }
+            exit;
+        } elseif ($action === 'enviar_cotizacion_email') {
+            // 🛡️ ZERO TRUST: Exclusivo para personal interno de LAN (bloqueado para Portal B2B)
+            if ($es_cliente || !isset($_SESSION['id_user_admin'])) {
+                http_response_code(403);
+                echo json_encode(['status' => 'error', 'message' => 'Acceso denegado.']);
+                exit;
+            }
+
+            $id_cotizacion = (int)($_POST['id_cotizacion'] ?? 0);
+            if ($id_cotizacion <= 0) {
+                echo json_encode(['status' => 'error', 'message' => 'ID de cotización inválido.']);
+                exit;
+            }
+
+            if (!isset($_FILES['pdf_cotizacion']) || $_FILES['pdf_cotizacion']['error'] !== UPLOAD_ERR_OK) {
+                echo json_encode(['status' => 'error', 'message' => 'No se recibió el archivo PDF generado.']);
+                exit;
+            }
+
+            // 🛡️ VALIDACIÓN ZERO TRUST DEL ARCHIVO (Tamaño + MIME real + Firma binaria %PDF)
+            $archivo = $_FILES['pdf_cotizacion'];
+            if ($archivo['size'] <= 0 || $archivo['size'] > 10 * 1024 * 1024) {
+                echo json_encode(['status' => 'error', 'message' => 'El tamaño del PDF no es válido (Máx. 10MB).']);
+                exit;
+            }
+
+            $mime_real = function_exists('finfo_open')
+                ? finfo_file(finfo_open(FILEINFO_MIME_TYPE), $archivo['tmp_name'])
+                : 'application/pdf';
+
+            $cabecera = file_get_contents($archivo['tmp_name'], false, null, 0, 4);
+            if ($mime_real !== 'application/pdf' || $cabecera !== '%PDF') {
+                echo json_encode(['status' => 'error', 'message' => 'ALERTA DE SEGURIDAD: El archivo recibido no es un PDF auténtico.']);
+                exit;
+            }
+
+            $datosCliente = obtenerDatosClientePorCotizacion($pdo, $id_cotizacion);
+            if (!$datosCliente || empty($datosCliente['correo']) || !filter_var($datosCliente['correo'], FILTER_VALIDATE_EMAIL)) {
+                echo json_encode(['status' => 'error', 'message' => 'El solicitante no tiene un correo electrónico válido registrado.']);
+                exit;
+            }
+
+            $folio = !empty($datosCliente['folio_especial'])
+                ? (string)$datosCliente['folio_especial']
+                : str_pad((string)$id_cotizacion, 5, '0', STR_PAD_LEFT);
+            $folioLimpio = preg_replace('/[^A-Za-z0-9_-]/', '', $folio);
+
+            // Ruta portable: MAMP local (assets/pdf/Cotizaciones/) y VPS producción
+            $directorioPdf = __DIR__ . '/../assets/pdf/Cotizaciones/';
+            if (!is_dir($directorioPdf)) {
+                mkdir($directorioPdf, 0755, true);
+            }
+
+            // 🧹 LIMPIEZA PREVIA: Borra cualquier PDF anterior de esta cotización
+            $pdfsAnteriores = glob($directorioPdf . 'COT_' . $id_cotizacion . '_*.pdf');
+            if ($pdfsAnteriores) {
+                foreach ($pdfsAnteriores as $archivoViejo) {
+                    if (is_file($archivoViejo)) {
+                        unlink($archivoViejo);
+                    }
+                }
+            }
+
+            $nombreArchivoDisco  = 'COT_' . $id_cotizacion . '_' . $folioLimpio . '.pdf';
+            $nombreArchivoVisual = 'COTLAN_' . $folioLimpio . '.pdf';
+            $rutaAbsoluta        = $directorioPdf . $nombreArchivoDisco;
+
+            if (!move_uploaded_file($archivo['tmp_name'], $rutaAbsoluta)) {
+                echo json_encode(['status' => 'error', 'message' => 'Error de permisos al guardar el PDF en assets/pdf/Cotizaciones/.']);
+                exit;
+            }
+
+            // Formateo inteligente del saludo
+            $nombre_pila = trim((string)$datosCliente['nombre']);
+            $apellido_pat = trim((string)($datosCliente['apellido_pat'] ?? ''));
+            $palabras_nombre = array_filter(explode(' ', $nombre_pila));
+            $nombre_saludo = (count($palabras_nombre) >= 2) ? $nombre_pila : trim($nombre_pila . ' ' . $apellido_pat);
+
+            $ruta_mail = __DIR__ . '/../mails/mail_enviar_cotizacion.php';
+            if (!file_exists($ruta_mail)) {
+                echo json_encode(['status' => 'error', 'message' => 'No se encontró mails/mail_enviar_cotizacion.php.']);
+                exit;
+            }
+
+            require_once $ruta_mail;
+            $enviado = enviarCorreoCotizacionComercial(
+                $datosCliente['correo'],
+                $nombre_saludo,
+                $folio,
+                (string)($datosCliente['categoria'] ?? 'Nuevo'),
+                $rutaAbsoluta,
+                $nombreArchivoVisual
+            );
+
+            if ($enviado) {
+                echo json_encode([
+                    'status' => 'success',
+                    'message' => 'Cotización #' . $folio . ' guardada y enviada con su anexo Excel correctamente.'
+                ]);
+            } else {
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'El PDF se guardó, pero falló el envío SMTP. Revisa el error_log.'
+                ]);
             }
             exit;
         }

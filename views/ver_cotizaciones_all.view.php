@@ -212,46 +212,6 @@
                                             </div>
                                         </div>
 
-                                        <!-- 2. FILTRO DE FECHAS AVANZADO 
-                                        <div class="dropdown">
-                                            <button class="btn btn-light bg-white border-primary fw-bold text-dark shadow-sm d-flex align-items-center justify-content-between px-3 w-100" type="button" id="btnFiltroPeriodo" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" style="height: 34px; font-size: 12px; border-radius: 6px; border-color: #2b3d5b;">
-                                                <span><i class="feather-calendar text-primary me-2"></i><span id="texto_periodo">Periodo: Todos</span></span>
-                                                <i class="feather-chevron-down ms-1 text-muted"></i>
-                                            </button>
-                                            
-                                            !-- Menú desplegable ampliado (responsivo en móvil) --
-                                            <div class="dropdown-menu shadow-lg border-0 p-3 p-md-4" style="width: 100%; min-width: 300px; max-width: 440px; border-radius: 12px; z-index: 1060; right: 0;">
-                                                <div class="d-flex justify-content-between align-items-center mb-4">
-                                                    <h6 class="text-dark fw-bolder mb-0" style="font-size: 15px; letter-spacing: 0.5px;">Filtrar por:</h6>
-                                                    <button type="button" class="btn btn-sm fw-bold text-primary border px-2" id="btn_limpiar_periodo" style="font-size: 11px; background-color: #f8f9fa; transition: none !important; transform: none !important; box-shadow: none !important;">
-                                                        <i class="feather-refresh-cw me-1"></i>LIMPIAR
-                                                    </button>
-                                                </div>
-                                                
-                                                <div class="form-check mb-4 d-flex align-items-center ps-md-4">
-                                                    <input class="form-check-input mt-0 me-3" type="radio" name="tipo_filtro_fecha" id="radio_mes" value="mes" checked style="cursor:pointer; width: 18px; height: 18px;">
-                                                    <label class="form-check-label text-dark fw-bold mb-0 flex-grow-1 fs-13" style="cursor:pointer;" for="radio_mes">Mes específico</label>
-                                                    <input type="month" class="form-control form-control-sm fw-bold shadow-sm" id="input_mes_filtro" style="width: 140px; cursor:pointer; color: #495057; border: 1px solid #ced4da; height: 38px;">
-                                                </div>
-                                                
-                                                <div class="form-check mb-3 d-flex align-items-center ps-md-4">
-                                                    <input class="form-check-input mt-0 me-3" type="radio" name="tipo_filtro_fecha" id="radio_rango" value="rango" style="cursor:pointer; width: 18px; height: 18px;">
-                                                    <label class="form-check-label text-dark fw-bold mb-0 fs-13" style="cursor:pointer;" for="radio_rango">Rango de fechas</label>
-                                                </div>
-                                                
-                                                <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between mb-4 ps-md-4 pe-md-2 gap-2">
-                                                    <input type="date" class="form-control form-control-sm bg-light border-0 fw-bold text-center px-2 w-100" id="fecha_inicio_filtro" disabled style="cursor:not-allowed; color: #6c757d; height: 38px;">
-                                                    <span class="text-muted fw-bold text-center d-none d-md-block">a</span>
-                                                    <input type="date" class="form-control form-control-sm bg-light border-0 fw-bold text-center px-2 w-100" id="fecha_fin_filtro" disabled style="cursor:not-allowed; color: #6c757d; height: 38px;">
-                                                </div>
-                                                
-                                                <div class="d-flex justify-content-end gap-2 mt-2 pt-2 border-top">
-                                                    <button type="button" class="btn btn-sm btn-light fw-bold text-muted border px-3 py-2 w-100 w-md-auto" id="btn_cancelar_periodo" style="background-color: #f8f9fa; transition: none !important; transform: none !important; box-shadow: none !important;">CANCELAR</button>
-                                                    <button type="button" class="btn btn-sm fw-bold text-white px-3 py-2 w-100 w-md-auto" id="btn_aceptar_periodo" style="background-color: #0d6efd; border: 1px solid #0d6efd; transition: none !important; transform: none !important; box-shadow: none !important;">APLICAR</button>
-                                                </div>
-                                            </div>
-                                        </div>-->
-
                                         <!-- 3. ESTATUS (min-width mantiene el tamaño original en PC) -->
                                         <div class="d-flex align-items-center gap-2">
                                             <i class="feather-filter text-primary d-none d-md-block" style="font-size: 1rem;"></i>
@@ -1225,9 +1185,39 @@
         const ES_CLIENTE_PORTAL = ?php echo isset($_SESSION['id_usuario_cliente']) ? 'true' : 'false'; ?>;
     </script> -->
 
-    <!-- CIBERSEGURIDAD UI: Declaramos los permisos globales para esta vista de Administradores -->
     <!-- CIBERSEGURIDAD UI: Declaramos los permisos globales -->
+    <script src="assets/js/widgets-tables-init.min.js"></script>
+    <!--! BEGIN: Apps Init !-->
+    <script src="assets/js/common-init.min.js"></script>
+    <script src="assets/js/widgets-tables-init.min.js"></script>
+    <!--! END: Apps Init !-->
+
     <?php
+    require_once 'api/config.php';
+
+    $es_cliente_portal_b2b = isset($_SESSION['id_usuario_cliente']) && !isset($_SESSION['id_user_admin']);
+    $permiso_autorizar = 'Desactivado';
+    $permiso_editar_cerradas = 'Desactivado';
+
+    if (isset($_SESSION['id_user_admin']) && isset($pdo)) {
+        $stmtPerm = $pdo->prepare("SELECT mp_autorizar_cotiz, mp_editar_cerradas FROM usuarios_admin WHERE id_user_admin = ?");
+        $stmtPerm->execute([$_SESSION['id_user_admin']]);
+        $resPerm = $stmtPerm->fetch(PDO::FETCH_ASSOC);
+
+        if ($resPerm) {
+            $permiso_autorizar = $resPerm['mp_autorizar_cotiz'] ?? 'Desactivado';
+            $permiso_editar_cerradas = $resPerm['mp_editar_cerradas'] ?? 'Desactivado';
+        }
+    }
+    ?>
+    <script>
+        const ES_CLIENTE_PORTAL = <?php echo $es_cliente_portal_b2b ? 'true' : 'false'; ?>;
+        const USER_PERFIL = "<?php echo htmlspecialchars($_SESSION['perfil'] ?? 'cliente', ENT_QUOTES, 'UTF-8'); ?>";
+        const PERMISO_AUTORIZAR = "<?php echo htmlspecialchars($permiso_autorizar, ENT_QUOTES, 'UTF-8'); ?>";
+        const PERMISO_EDITAR_CERRADAS = "<?php echo htmlspecialchars($permiso_editar_cerradas, ENT_QUOTES, 'UTF-8'); ?>";
+    </script>
+    <script src="js/ver_cotizaciones_all.js?v=<?php echo file_exists(__DIR__ . '/../js/ver_cotizaciones_all.js') ? filemtime(__DIR__ . '/../js/ver_cotizaciones_all.js') : time(); ?>"></script>
+    <!-- <php
     require_once 'api/config.php';
     
     $permiso_autorizar = 'Desactivado';
@@ -1247,10 +1237,10 @@
     ?>
     <script>
         const ES_CLIENTE_PORTAL = false;
-        const USER_PERFIL = "<?php echo $_SESSION['perfil'] ?? 'admin'; ?>";
-        const PERMISO_AUTORIZAR = "<?php echo $permiso_autorizar; ?>";
-        const PERMISO_EDITAR_CERRADAS = "<?php echo $permiso_editar_cerradas; ?>"; // ✨ NUEVO
-    </script>
+        const USER_PERFIL = "<php echo $_SESSION['perfil'] ?? 'admin'; ?>";
+        const PERMISO_AUTORIZAR = "<php echo $permiso_autorizar; ?>";
+        const PERMISO_EDITAR_CERRADAS = "<php echo $permiso_editar_cerradas; ?>"; // ✨ NUEVO
+    </script> -->
 </body>
 
 </html>

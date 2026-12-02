@@ -196,10 +196,22 @@ $(document).ready(function () {
                     }
 
                     // Ocultamos el PDF de Laboratorio si es Cliente
-                    let btnPdfLab = (!ES_CLIENTE_PORTAL) ? `<a href="imprimir_cotizacion.php?id=${cot.id_cotizacion}&tipo=lab" target="_blank" class="avatar-text avatar-md bg-soft-info text-info"><abbr title="PDF Laboratorio" style="text-decoration:none;"><i class="feather-thermometer"></i></abbr></a>` : '';
+                    /* let btnPdfLab = (!ES_CLIENTE_PORTAL) ? `<a href="imprimir_cotizacion.php?id=${cot.id_cotizacion}&tipo=lab" target="_blank" class="avatar-text avatar-md bg-soft-info text-info"><abbr title="PDF Laboratorio" style="text-decoration:none;"><i class="feather-thermometer"></i></abbr></a>` : '';
+                    let btnPdfComercial = `<a href="imprimir_cotizacion.php?id=${cot.id_cotizacion}" target="_blank" class="avatar-text avatar-md bg-soft-dark text-dark"><abbr title="PDF Comercial" style="text-decoration:none;"><i class="feather-printer"></i></abbr></a>`; */
+
+                    // 🛡️ SOLO LAN: Ocultamos PDF Laboratorio y Envío por Correo en el Portal B2B
+                    let esClienteB2B = (typeof ES_CLIENTE_PORTAL !== 'undefined' && ES_CLIENTE_PORTAL === true);
+
+                    let btnPdfLab = (!esClienteB2B)
+                        ? `<a href="imprimir_cotizacion.php?id=${cot.id_cotizacion}&tipo=lab" target="_blank" class="avatar-text avatar-md bg-soft-info text-info"><abbr title="PDF Laboratorio" style="text-decoration:none;"><i class="feather-thermometer"></i></abbr></a>`
+                        : '';
+
                     let btnPdfComercial = `<a href="imprimir_cotizacion.php?id=${cot.id_cotizacion}" target="_blank" class="avatar-text avatar-md bg-soft-dark text-dark"><abbr title="PDF Comercial" style="text-decoration:none;"><i class="feather-printer"></i></abbr></a>`;
 
-                    /* //& Pruebas */
+                    let btnEnviarMail = (!esClienteB2B)
+                        ? `<a href="javascript:void(0);" class="avatar-text avatar-md btn-enviar-cot-mail" style="background-color: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe;" data-id="${cot.id_cotizacion}" data-folio="${folioVisual}" data-cat="${cot.categoria ? cot.categoria.trim() : 'Nuevo'}"><abbr title="Enviar Cotización por Correo al Solicitante" style="text-decoration:none;"><i class="feather-mail"></i></abbr></a>`
+                        : '';
+
                     // NUEVO: ÍCONOS INFORMATIVOS DE DIRECCIONES (SUCURSAL Y ENVÍO)
                     let iconoSucursal = '';
                     let iconoEnvio = '';
@@ -222,13 +234,37 @@ $(document).ready(function () {
                     if (btnCompletarVenta) botonesActivos.push(btnCompletarVenta);
                     if (btnPdfComercial) botonesActivos.push(btnPdfComercial);
                     if (btnPdfLab) botonesActivos.push(btnPdfLab);
+                    if (btnEnviarMail) botonesActivos.push(btnEnviarMail);
+                    if (btnLogisticaRapida) botonesActivos.push(btnLogisticaRapida);
+                    if (btnEntregado) botonesActivos.push(btnEntregado);
+
+                    botonesActivos.push(iconoSucursal);
+                    botonesActivos.push(iconoEnvio);
+
+                    if (btnEditar) botonesActivos.push(btnEditar);
+                    if (btnEliminar) botonesActivos.push(btnEliminar);
+
+                    let filasHTML = '';
+                    for (let i = 0; i < botonesActivos.length; i += 3) {
+                        let rowBotones = botonesActivos.slice(i, i + 3).join('');
+                        let marginClass = (i + 3 < botonesActivos.length) ? 'mb-1' : '';
+                        filasHTML += `<div class="d-flex justify-content-center gap-1 ${marginClass}">${rowBotones}</div>`;
+                    }
+
+                    let contenedorAcciones = `
+                        <div class="d-flex flex-column align-items-center justify-content-center mx-auto">
+                            ${filasHTML}
+                        </div>
+                    `;
+                    /* let botonesActivos = [];
+                    if (btnCompletarVenta) botonesActivos.push(btnCompletarVenta);
+                    if (btnPdfComercial) botonesActivos.push(btnPdfComercial);
+                    if (btnPdfLab) botonesActivos.push(btnPdfLab);
                     if (btnLogisticaRapida) botonesActivos.push(btnLogisticaRapida);
                     if (btnEntregado) botonesActivos.push(btnEntregado);
                     
-                    /* //& Pruebas */
                     botonesActivos.push(iconoSucursal);
                     botonesActivos.push(iconoEnvio);
-                    /* //& Pruebas */
 
                     if (btnEditar) botonesActivos.push(btnEditar);
                     if (btnEliminar) botonesActivos.push(btnEliminar);
@@ -244,7 +280,7 @@ $(document).ready(function () {
                         <div class="d-flex flex-column align-items-center justify-content-center mx-auto">
                             ${filasHTML}
                         </div>
-                    `;
+                    `; */
 
                     // 5. COLUMNA DE ESTATUS (Interactivo Compacto)
                     let colEstatusHTML = `<span class="badge ${badgeColor}">${estatusTexto}</span>`;
@@ -265,13 +301,16 @@ $(document).ready(function () {
                                     </a>
                                     <ul class="dropdown-menu shadow-lg border-0 mt-2">
                                         <li><h6 class="dropdown-header text-muted text-uppercase fw-bold" style="font-size: 10px;">Tomar decisión</h6></li>
-                                        <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-success py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="Autorizada (información completa)" data-tienedir="${yaTieneDirecciones}" data-folio="${folioVisual}"><i class="feather-check-circle me-2"></i> Autorizar</a></li>
-                                        <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-danger py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="No autorizada" data-tienedir="1" data-folio="${folioVisual}"><i class="feather-x-circle me-2"></i> Rechazar</a></li>
+                                        <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-success py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="Autorizada (información completa)" data-tienedir="${yaTieneDirecciones}" data-sindir="${equiposSinDir}" data-folio="${folioVisual}"><i class="feather-check-circle me-2"></i> Autorizar</a></li>
+                                        <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-danger py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="No autorizada" data-tienedir="1" data-sindir="0" data-folio="${folioVisual}"><i class="feather-x-circle me-2"></i> Rechazar</a></li>
                                     </ul>
                                 </div>
                             </div>
                         `;
                     }
+
+                   /*  <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-success py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="Autorizada (información completa)" data-tienedir="${yaTieneDirecciones}" data-folio="${folioVisual}"><i class="feather-check-circle me-2"></i> Autorizar</a></li>
+                    <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-danger py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="No autorizada" data-tienedir="1" data-folio="${folioVisual}"><i class="feather-x-circle me-2"></i> Rechazar</a></li> */
                     let fechaFiltro = cot.fecha_cot ? cot.fecha_cot : '';
 
                     // 6. CONSTRUCCIÓN DE LA FILA FINAL (El orden importa para los filtros)
@@ -1348,7 +1387,50 @@ $(document).ready(function () {
     //>>>============================================== 
     //>>> 8. FLUJO DE AUTORIZAR / RECHAZAR (ONE-CLICK)
     //>>>============================================== 
-    $(document).on('click', '.btn-cambiar-estatus', function (e) {
+    $(document).off('click', '.btn-cambiar-estatus').on('click', '.btn-cambiar-estatus', function (e) {
+        e.preventDefault();
+        let $link = $(this);
+        if ($link.data('procesando')) return;
+
+        let id_cot = $link.data('id');
+        let nuevo_estatus = String($link.data('estatus') || '');
+        let tiene_dir = parseInt($link.data('tienedir')) || 0;
+        let sin_dir = parseInt($link.data('sindir')) || 0;
+        let folio = $link.data('folio');
+
+        let esAutorizar = nuevo_estatus.startsWith('Autorizada');
+        let verbo = esAutorizar ? 'AUTORIZAR' : 'RECHAZAR';
+
+        if (esAutorizar && (tiene_dir === 0 || sin_dir > 0)) {
+            alert("⚠️ Acción denegada: La cotización #" + folio + " tiene equipos sin dirección de certificado o envío.\n\nPor favor, da clic en el ícono del mapa antes de autorizarla.");
+            return;
+        }
+
+        if (confirm(`¿Estás seguro de que deseas ${verbo} la cotización #${folio}?`)) {
+            $link.data('procesando', true);
+
+            $.ajax({
+                url: 'api/api_ver_cotizaciones.php',
+                type: 'POST',
+                data: { action: 'cambiar_estatus', id_cotizacion: id_cot, estatus: nuevo_estatus },
+                dataType: 'json',
+                success: function (res) {
+                    if (res.status === 'success') {
+                        cargarTablaPrincipal();
+                    } else {
+                        alert("Error: " + res.message);
+                    }
+                },
+                error: function () {
+                    alert("Error de red al actualizar el estatus.");
+                },
+                complete: function () {
+                    $link.data('procesando', false);
+                }
+            });
+        }
+    });
+    /* $(document).on('click', '.btn-cambiar-estatus', function (e) {
         e.preventDefault();
         let id_cot = $(this).data('id');
         let nuevo_estatus = $(this).data('estatus');
@@ -1381,7 +1463,7 @@ $(document).ready(function () {
                 }
             });
         }
-    });
+    }); */
 
     $(document).on('click', '.btn-borrar-cot', function (e) {
         e.preventDefault();
@@ -1966,4 +2048,94 @@ $(document).ready(function () {
         }
     });
     
+    // >>>============================================== 
+    // >>> ENVIAR COTIZACIÓN COMERCIAL (HTML -> PDF -> EMAIL)
+    // >>>============================================== 
+    $(document).off('click', '.btn-enviar-cot-mail').on('click', '.btn-enviar-cot-mail', function (e) {
+        e.preventDefault();
+
+        // 🛡️ ZERO TRUST FRONTEND: Bloqueo absoluto en Portal B2B
+        if (typeof ES_CLIENTE_PORTAL !== 'undefined' && ES_CLIENTE_PORTAL === true) {
+            return false;
+        }
+
+        let $btn = $(this);
+        let id_cot = $btn.data('id');
+        let folio = $btn.data('folio');
+        let categoria = $btn.data('cat');
+
+        if (!confirm(`¿Deseas generar y enviar el PDF comercial de la cotización #${folio} (Equipo ${categoria}) con su anexo Excel al solicitante?`)) {
+            return;
+        }
+
+        let iconoOriginal = $btn.html();
+        $btn.css('pointer-events', 'none').html('<span class="spinner-border spinner-border-sm" style="color:#4f46e5;"></span>');
+
+        let $iframe = $('<iframe>', {
+            src: `imprimir_cotizacion.php?id=${id_cot}&modo_pdf=1&_t=${Date.now()}`,
+            css: {
+                position: 'fixed',
+                top: '0',
+                left: '-10000px',
+                width: '756px',
+                height: '1200px',
+                border: '0',
+                background: '#ffffff'
+            }
+        }).appendTo('body');
+
+        $iframe.one('load', function () {
+            let iframeWin = this.contentWindow;
+
+            if (!iframeWin || typeof iframeWin.generarPdfComercialBuffer !== 'function') {
+                $iframe.remove();
+                alert('❌ Error al inicializar la vista de la cotización para PDF.');
+                $btn.css('pointer-events', '').html(iconoOriginal);
+                return;
+            }
+
+            iframeWin.generarPdfComercialBuffer(folio)
+                .then(function (pdfBuffer) {
+                    $iframe.remove();
+
+                    let pdfBlob = new Blob([pdfBuffer], { type: 'application/pdf' });
+                    let formData = new FormData();
+                    formData.append('action', 'enviar_cotizacion_email');
+                    formData.append('id_cotizacion', id_cot);
+                    formData.append('pdf_cotizacion', pdfBlob, `COTLAN_${folio}.pdf`);
+
+                    $.ajax({
+                        url: 'api/api_ver_cotizaciones.php',
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        dataType: 'json',
+                        success: function (res) {
+                            if (res.status === 'success') {
+                                alert('✅ ' + res.message);
+                            } else {
+                                alert('❌ Error: ' + res.message);
+                            }
+                        },
+                        error: function (xhr) {
+                            let msg = 'Error de conexión al enviar la cotización.';
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
+                                msg = xhr.responseJSON.message;
+                            }
+                            alert('❌ ' + msg);
+                        },
+                        complete: function () {
+                            $btn.css('pointer-events', '').html(iconoOriginal);
+                        }
+                    });
+                })
+                .catch(function (err) {
+                    $iframe.remove();
+                    console.error('Error generando PDF:', err);
+                    alert('❌ No se pudo generar el PDF comercial: ' + (err && err.message ? err.message : err));
+                    $btn.css('pointer-events', '').html(iconoOriginal);
+                });
+        });
+    });
 });

@@ -10,6 +10,9 @@ productos/
 carrusel/
 Portadas/
 Produccion/
+anexos/
+mailsP/
+assets/pdf/Cotizaciones/
 
 #Importadores
 importar_plazas.php
@@ -21,6 +24,7 @@ admin_importar_sucursales.php
 mails/mail_notificacion_admins_oc_local.php
 mails/mail_notificacion_logistica_local.php
 mails/mail_solicitud_oc_local.php
+mails/mail_enviar_cotizacion_local.php
 
 
 #CSV

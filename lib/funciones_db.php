@@ -203,7 +203,7 @@ function obtenerCotizaciones(PDO $pdo, int $id_user_admin): array
                    c.fecha_entrega, c.fecha_estimada_recepcion, c.numero_recepcion, c.ruta_oc, c.oc_cargada,
                    pz.nombre_plaza,
                    (SELECT COUNT(*) FROM domicilio_cert_calib dcc WHERE dcc.Cotizacion_id = c.id_cotizacion) as tiene_dir,
-                   (SELECT COUNT(*) FROM detalle_cotizacion dc WHERE dc.Cotizacion_id = c.id_cotizacion AND (dc.id_dom_cert IS NULL OR dc.id_dom_envio IS NULL)) as equipos_sin_dir
+                   (SELECT COUNT(*) FROM detalle_cotizacion dc  LEFT JOIN domicilio_cert_calib dcc2 ON dc.id_dom_cert = dcc2.id_domicilio_cert LEFT JOIN domicilio_envio de2 ON dc.id_dom_envio = de2.id_domicilio_envio WHERE dc.Cotizacion_id = c.id_cotizacion AND (dc.id_dom_cert IS NULL OR dc.id_dom_envio IS NULL OR TRIM(COALESCE(dcc2.calle_numero_cert, '')) = '' OR TRIM(COALESCE(de2.calle_numero_envio, '')) = '')) as equipos_sin_dir
             FROM cotizacion c
             LEFT JOIN empresa e ON c.Empresa_id = e.id_empresa
             LEFT JOIN usuarios u ON c.Usuario_empresa_id = u.id_usuario
@@ -225,7 +225,7 @@ function obtenerCotizacionesCliente(PDO $pdo, int $id_usuario_cliente): array
                    pz.nombre_plaza,
                    /*(SELECT COUNT(*) FROM domicilio_fiscal df WHERE df.Cotizacion_id = c.id_cotizacion) as tiene_dir,*/
                    (SELECT COUNT(*) FROM domicilio_cert_calib dcc WHERE dcc.Cotizacion_id = c.id_cotizacion) as tiene_dir,
-                   (SELECT COUNT(*) FROM detalle_cotizacion dc WHERE dc.Cotizacion_id = c.id_cotizacion AND (dc.id_dom_cert IS NULL OR dc.id_dom_envio IS NULL)) as equipos_sin_dir
+                   (SELECT COUNT(*) FROM detalle_cotizacion dc LEFT JOIN domicilio_cert_calib dcc2 ON dc.id_dom_cert = dcc2.id_domicilio_cert LEFT JOIN domicilio_envio de2 ON dc.id_dom_envio = de2.id_domicilio_envio WHERE dc.Cotizacion_id = c.id_cotizacion AND (dc.id_dom_cert IS NULL OR dc.id_dom_envio IS NULL OR TRIM(COALESCE(dcc2.calle_numero_cert, '')) = '' OR TRIM(COALESCE(de2.calle_numero_envio, '')) = '')) as equipos_sin_dir
             FROM cotizacion c 
             LEFT JOIN empresa e ON c.Empresa_id = e.id_empresa
             LEFT JOIN usuarios u ON c.Usuario_empresa_id = u.id_usuario
@@ -473,7 +473,7 @@ function obtenerTodasLasCotizaciones(PDO $pdo): array
                    pz.nombre_plaza,
                    /*(SELECT COUNT(*) FROM domicilio_fiscal df WHERE df.Cotizacion_id = c.id_cotizacion) as tiene_dir,*/
                    (SELECT COUNT(*) FROM domicilio_cert_calib dcc WHERE dcc.Cotizacion_id = c.id_cotizacion) as tiene_dir,
-                   (SELECT COUNT(*) FROM detalle_cotizacion dc WHERE dc.Cotizacion_id = c.id_cotizacion AND (dc.id_dom_cert IS NULL OR dc.id_dom_envio IS NULL)) as equipos_sin_dir
+                   (SELECT COUNT(*) FROM detalle_cotizacion dc LEFT JOIN domicilio_cert_calib dcc2 ON dc.id_dom_cert = dcc2.id_domicilio_cert LEFT JOIN domicilio_envio de2 ON dc.id_dom_envio = de2.id_domicilio_envio WHERE dc.Cotizacion_id = c.id_cotizacion AND (dc.id_dom_cert IS NULL OR dc.id_dom_envio IS NULL OR TRIM(COALESCE(dcc2.calle_numero_cert, '')) = '' OR TRIM(COALESCE(de2.calle_numero_envio, '')) = '')) as equipos_sin_dir
             FROM cotizacion c 
             LEFT JOIN empresa e ON c.Empresa_id = e.id_empresa
             LEFT JOIN usuarios u ON c.Usuario_empresa_id = u.id_usuario
@@ -624,6 +624,67 @@ function guardarOrdenCompraCliente(PDO $pdo, int $id_cotizacion, string $numero_
         error_log("Error al guardar OC: " . $e->getMessage());
         return false;
     }
+}
+
+// [fn] Validación Zero Trust de direcciones antes de Autorizar (Soporta multi-empresa con o sin domicilio fiscal)
+function validarCotizacionListaParaAutorizar(PDO $pdo, int $id_cotizacion): array
+{
+    // 1. Validar que la cotización tenga al menos una partida registrada
+    $stmtTotal = $pdo->prepare("SELECT COUNT(*) FROM detalle_cotizacion WHERE Cotizacion_id = ?");
+    $stmtTotal->execute([$id_cotizacion]);
+    if ((int)$stmtTotal->fetchColumn() === 0) {
+        return [
+            'valido'  => false,
+            'message' => 'ACCESO DENEGADO: La cotización no contiene partidas registradas.'
+        ];
+    }
+
+    // 2. Validar que ningún equipo carezca de domicilio de Certificado o de Envío con calle válida
+    $sqlIncompletos = "SELECT COUNT(*) 
+                       FROM detalle_cotizacion dc
+                       LEFT JOIN domicilio_cert_calib dcc ON dc.id_dom_cert = dcc.id_domicilio_cert
+                       LEFT JOIN domicilio_envio de ON dc.id_dom_envio = de.id_domicilio_envio
+                       WHERE dc.Cotizacion_id = ?
+                         AND (
+                             dc.id_dom_cert IS NULL 
+                             OR dc.id_dom_envio IS NULL
+                             OR TRIM(COALESCE(dcc.calle_numero_cert, '')) = ''
+                             OR TRIM(COALESCE(de.calle_numero_envio, '')) = ''
+                         )";
+    $stmtInc = $pdo->prepare($sqlIncompletos);
+    $stmtInc->execute([$id_cotizacion]);
+
+    if ((int)$stmtInc->fetchColumn() > 0) {
+        return [
+            'valido'  => false,
+            'message' => 'ACCESO DENEGADO SERVIDOR: La cotización tiene equipos sin dirección de certificado o envío. Usa el botón del mapa para completarla.'
+        ];
+    }
+
+    // 3. Auto-sincronizar domicilio_fiscal SOLO si la empresa lo tiene en catálogo y aún no se había copiado
+    $stmtFiscal = $pdo->prepare("SELECT COUNT(*) FROM domicilio_fiscal WHERE Cotizacion_id = ?");
+    $stmtFiscal->execute([$id_cotizacion]);
+
+    if ((int)$stmtFiscal->fetchColumn() === 0) {
+        $domEmpresa = obtenerDomicilioPorCotizacion($pdo, $id_cotizacion);
+        if ($domEmpresa && !empty(trim((string)($domEmpresa['calle_numero'] ?? '')))) {
+            $stmtInsFiscal = $pdo->prepare(
+                "INSERT INTO domicilio_fiscal (Cotizacion_id, calle_numero_fiscal, colonia_fiscal, localidad_fiscal, cp_fiscal, municipio_fiscal, estado_fiscal) 
+                 VALUES (?, ?, ?, ?, ?, ?, ?)"
+            );
+            $stmtInsFiscal->execute([
+                $id_cotizacion,
+                trim((string)$domEmpresa['calle_numero']),
+                trim((string)($domEmpresa['colonia'] ?? '')),
+                trim((string)($domEmpresa['localidad'] ?? '')),
+                trim((string)($domEmpresa['codigo_postal'] ?? '')),
+                trim((string)($domEmpresa['municipio'] ?? '')),
+                trim((string)($domEmpresa['estado'] ?? ''))
+            ]);
+        }
+    }
+
+    return ['valido' => true, 'message' => 'OK'];
 }
 // >>> ==============================================
 // >>>       FIN: FUNCIONES COTIZACIONES
@@ -1985,7 +2046,7 @@ function obtenerCotizacionesRecientes(PDO $pdo, int $id_cliente, int $id_admin, 
 // >>> ==============================================
 
 // [fn] Obtener datos del cliente para notificaciones (Logística)
-function obtenerDatosClientePorCotizacion(PDO $pdo, int $id_cotizacion): array|false {
+/* function obtenerDatosClientePorCotizacion(PDO $pdo, int $id_cotizacion): array|false {
     try {
         $sql = "SELECT c.folio_especial, u.nombre, u.apellido_pat, u.correo, e.razon_social 
                 FROM cotizacion c 
@@ -2000,8 +2061,23 @@ function obtenerDatosClientePorCotizacion(PDO $pdo, int $id_cotizacion): array|f
         error_log("Error DB al obtener cliente para correo: " . $e->getMessage());
         return false;
     }
+}*/
+function obtenerDatosClientePorCotizacion(PDO $pdo, int $id_cotizacion): array|false {
+    try {
+        $sql = "SELECT c.folio_especial, c.categoria, u.nombre, u.apellido_pat, u.correo, e.razon_social 
+                FROM cotizacion c 
+                INNER JOIN usuarios u ON c.Usuario_empresa_id = u.id_usuario 
+                INNER JOIN empresa e ON c.Empresa_id = e.id_empresa
+                WHERE c.id_cotizacion = :id LIMIT 1";
+        
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([':id' => $id_cotizacion]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        error_log("Error DB al obtener cliente para correo: " . $e->getMessage());
+        return false;
+    }
 }
-
 // <<< ==============================================
 // <<<    FIN: FUNCIONES | Notificaciones por Correo
 // <<< ==============================================

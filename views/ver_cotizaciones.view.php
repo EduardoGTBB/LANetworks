@@ -7,7 +7,16 @@
     <main class="nxl-container">
         <div class="nxl-content">
             <!-- [ page-header ] start -->
+            <!-- <php
+            $page_title = "Mis cotizaciones";
+            $breadcrumb_items = [
+                "Cotizaciones",
+                "Mis cotizaciones"
+            ];
+            include('views/include/page_header.php');
+            ?> -->
             <?php
+            $es_cliente_portal_b2b = isset($_SESSION['id_usuario_cliente']) && !isset($_SESSION['id_user_admin']);
             $page_title = "Mis cotizaciones";
             $breadcrumb_items = [
                 "Cotizaciones",
@@ -52,22 +61,9 @@
                                 <div class="px-4 pb-3 pt-3 border-bottom">
                                     <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-3 w-100">
 
-                                        <!-- 1. EXPORTAR (Protegido B2B) 
-                                        ?php if (!isset($_SESSION['id_usuario_cliente'])): ?>
-                                            <div class="dropdown me-md-auto">
-                                                <button class="btn fw-bold d-flex align-items-center justify-content-center shadow-sm dropdown-toggle text-white px-3 w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="height: 34px; font-size: 12px; border-radius: 6px; background-color: #2b3d5b; border-color: #2b3d5b;">
-                                                    <i class="feather-download me-2"></i> EXPORTAR
-                                                </button>
-                                                <ul class="dropdown-menu shadow-lg border-0 w-100 w-md-auto">
-                                                    <li><h6 class="dropdown-header text-uppercase text-muted" style="font-size: 10px;">Formatos Excel</h6></li>
-                                                    <li><a class="dropdown-item fw-bold text-dark py-2 btn-exportar-filtrado" href="#" data-tipo="comercial" data-scope="mis_cotizaciones"><i class="feather-dollar-sign text-success me-2"></i> Reporte Comercial</a></li>
-                                                    <li><a class="dropdown-item fw-bold text-dark py-2 btn-exportar-filtrado" href="#" data-tipo="laboratorio" data-scope="mis_cotizaciones"><i class="feather-thermometer text-info me-2"></i> Reporte Laboratorio</a></li>
-                                                </ul>
-                                            </div>
-                                        ?php endif; ?>-->
-
                                         <!-- 1. EXPORTAR (Protegido B2B) -->
-                                        <?php if (!isset($_SESSION['id_usuario_cliente'])): ?>
+                                        <!-- <php if (!isset($_SESSION['id_usuario_cliente'])): ?> -->
+                                        <?php if (!$es_cliente_portal_b2b): ?>
                                             <div class="dropdown me-md-auto">
                                                 <button class="btn fw-bold d-flex align-items-center justify-content-center shadow-sm dropdown-toggle text-white px-3 w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="height: 34px; font-size: 12px; border-radius: 6px; background-color: #2b3d5b; border-color: #2b3d5b;">
                                                     <i class="feather-download me-2"></i> EXPORTAR
@@ -90,7 +86,8 @@
                                         <?php endif; ?>
 
                                         <!-- 2. FILTRO DE FECHAS AVANZADO -->
-                                        <div class="dropdown <?php echo isset($_SESSION['id_usuario_cliente']) ? 'ms-md-auto' : ''; ?>">
+                                        <!-- <div class="dropdown <?php echo isset($_SESSION['id_usuario_cliente']) ? 'ms-md-auto' : ''; ?>"> -->
+                                        <div class="dropdown <?php echo $es_cliente_portal_b2b ? 'ms-md-auto' : ''; ?>">
                                             <button class="btn btn-light bg-white border-primary fw-bold text-dark shadow-sm d-flex align-items-center justify-content-between px-3 w-100" type="button" id="btnFiltroPeriodo" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" style="height: 34px; font-size: 12px; border-radius: 6px; border-color: #2b3d5b;">
                                                 <span><i class="feather-calendar text-primary me-2"></i><span id="texto_periodo">Periodo: Todos</span></span>
                                                 <i class="feather-chevron-down ms-1 text-muted"></i>
@@ -159,114 +156,6 @@
 
                                     </div>
                                 </div>
-                                <!-- FILA 1 
-                                <div class="d-flex justify-content-between align-items-center w-100 px-4 py-3">
-                                    <h5 class="card-title mb-0">Lista de cotizaciones</h5>
-                                    <div id="contenedor-buscador-dt"></div>
-                                </div>-->
-
-                                <!-- FILA 2 
-                                <div class="px-4 pb-3 pt-3 border-bottom">
-                                    <div class="d-flex flex-row align-items-center gap-3 flex-wrap w-100">
-                                        
-                                        !-- 1. EXPORTAR --
-                                        ?php if (!isset($_SESSION['id_usuario_cliente'])): ?>
-                                            <div class="dropdown me-auto">
-                                                <button class="btn fw-bold d-flex align-items-center shadow-sm dropdown-toggle text-white px-3" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="height: 34px; font-size: 12px; border-radius: 6px; background-color: #2b3d5b; border-color: #2b3d5b;">
-                                                    <i class="feather-download me-2"></i> EXPORTAR
-                                                </button>
-                                                <ul class="dropdown-menu shadow-lg border-0">
-                                                    <li><h6 class="dropdown-header text-uppercase text-muted" style="font-size: 10px;">Formatos Excel</h6></li>
-                                                    <li><a class="dropdown-item fw-bold text-dark py-2 btn-exportar-filtrado" href="#" data-tipo="comercial" data-scope="mis_cotizaciones"><i class="feather-dollar-sign text-success me-2"></i> Reporte Comercial</a></li>
-                                                    <li><a class="dropdown-item fw-bold text-dark py-2 btn-exportar-filtrado" href="#" data-tipo="laboratorio" data-scope="mis_cotizaciones"><i class="feather-thermometer text-info me-2"></i> Reporte Laboratorio</a></li>
-                                                </ul>
-                                            </div>
-                                        ?php endif; ?>
-
-                                        !-- 2. MES (Ancho fijo controlado) 
-                                        <div class="d-flex align-items-center gap-2">
-                                            <i class="feather-calendar text-primary" style="font-size: 1rem;"></i>
-                                            <select id="filtro_mes_tabla" class="form-select border-primary fw-bold text-dark shadow-sm px-2" style="height: 34px; padding-top: 0; padding-bottom: 0; line-height: 32px; font-size: 12px; border-radius: 6px; border-color: #2b3d5b; cursor: pointer; width: 160px;" title="Filtrar por mes">
-                                                <option value="">Todos los meses</option>
-                                                <option value="-01-">Enero</option>
-                                                <option value="-02-">Febrero</option>
-                                                <option value="-03-">Marzo</option>
-                                                <option value="-04-">Abril</option>
-                                                <option value="-05-">Mayo</option>
-                                                <option value="-06-">Junio</option>
-                                                <option value="-07-">Julio</option>
-                                                <option value="-08-">Agosto</option>
-                                                <option value="-09-">Septiembre</option>
-                                                <option value="-10-">Octubre</option>
-                                                <option value="-11-">Noviembre</option>
-                                                <option value="-12-">Diciembre</option>
-                                            </select>
-                                        </div> 
-                                        <div class="d-flex align-items-center gap-2">
-                                            <i class="feather-calendar text-primary" style="font-size: 1rem;"></i>
-                                            <input type="date" id="filtro_fecha_tabla" class="form-control border-primary fw-bold text-dark shadow-sm px-2" style="height: 34px; padding-top: 0; padding-bottom: 0; line-height: 32px; font-size: 12px; border-radius: 6px; border-color: #2b3d5b; cursor: pointer; width: 140px;" title="Filtrar por fecha exacta">
-                                        </div> --
-
-                                        !-- 2. FILTRO DE FECHAS AVANZADO --
-                                        <div class="dropdown">
-                                            <button class="btn btn-light bg-white border-primary fw-bold text-dark shadow-sm d-flex align-items-center gap-2 px-3" type="button" id="btnFiltroPeriodo" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" style="height: 34px; font-size: 12px; border-radius: 6px; border-color: #2b3d5b;">
-                                                <i class="feather-calendar text-primary"></i> 
-                                                <span id="texto_periodo">Periodo: Todos</span>
-                                                <i class="feather-chevron-down ms-1 text-muted"></i>
-                                            </button>
-                                            
-                                            <div class="dropdown-menu shadow-lg border-0 p-4" style="min-width: 440px; border-radius: 12px; z-index: 1060; right: auto;">
-                                                
-                                                <div class="d-flex justify-content-between align-items-center mb-4">
-                                                    <h6 class="text-dark fw-bolder mb-0" style="font-size: 15px; letter-spacing: 0.5px;">Filtrar por:</h6>
-                                                    <button type="button" class="btn btn-sm fw-bold text-primary border px-2" id="btn_limpiar_periodo" style="font-size: 11px; background-color: #f8f9fa; transition: none !important; transform: none !important; box-shadow: none !important;">
-                                                        <i class="feather-refresh-cw me-1"></i>LIMPIAR
-                                                    </button>
-                                                </div>
-                                                
-                                                !-- Opcion 1: Mes Específico  --
-                                                <div class="form-check mb-4 d-flex align-items-center ps-4">
-                                                    <input class="form-check-input mt-0 me-3" type="radio" name="tipo_filtro_fecha" id="radio_mes" value="mes" checked style="cursor:pointer; width: 18px; height: 18px; margin-left: -1.5rem;">
-                                                    <label class="form-check-label text-dark fw-bold mb-0 flex-grow-1 fs-13" style="cursor:pointer;" for="radio_mes">Mes específico</label>
-                                                    <input type="month" class="form-control form-control-sm fw-bold shadow-sm" id="input_mes_filtro" style="width: 160px; cursor:pointer; color: #495057; border: 1px solid #ced4da; height: 38px;">
-                                                </div>
-                                                
-                                                !-- Opcion 2: Rango manual --
-                                                <div class="form-check mb-3 d-flex align-items-center ps-4">
-                                                    <input class="form-check-input mt-0 me-3" type="radio" name="tipo_filtro_fecha" id="radio_rango" value="rango" style="cursor:pointer; width: 18px; height: 18px; margin-left: -1.5rem;">
-                                                    <label class="form-check-label text-dark fw-bold mb-0 fs-13" style="cursor:pointer;" for="radio_rango">Rango de fechas</label>
-                                                </div>
-                                                
-                                                !-- Entradas de rango --
-                                                <div class="d-flex align-items-center justify-content-between mb-4 ps-4 pe-2 gap-3">
-                                                    <input type="date" class="form-control form-control-sm bg-light border-0 fw-bold text-center px-2" id="fecha_inicio_filtro" disabled style="cursor:not-allowed; color: #6c757d; width: 160px; height: 38px;">
-                                                    <span class="text-muted fw-bold">a</span>
-                                                    <input type="date" class="form-control form-control-sm bg-light border-0 fw-bold text-center px-2" id="fecha_fin_filtro" disabled style="cursor:not-allowed; color: #6c757d; width: 160px; height: 38px;">
-                                                </div>
-                                                
-                                                !-- Botones de Acción --
-                                                <div class="d-flex justify-content-end gap-2 mt-2 pt-2 border-top">
-                                                    <button type="button" class="btn btn-sm btn-light fw-bold text-muted border px-4 py-2" id="btn_cancelar_periodo" style="background-color: #f8f9fa; transition: none !important; transform: none !important; box-shadow: none !important;">CANCELAR</button>
-                                                    <button type="button" class="btn btn-sm fw-bold text-white px-4 py-2" id="btn_aceptar_periodo" style="background-color: #0d6efd; border: 1px solid #0d6efd; transition: none !important; transform: none !important; box-shadow: none !important;">APLICAR</button>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        !-- 3. ESTATUS --
-                                        <div class="d-flex align-items-center gap-2">
-                                            <i class="feather-filter text-primary" style="font-size: 1rem;"></i>
-                                            <select id="filtro_estatus_tabla" class="form-select border-primary fw-bold text-dark shadow-sm px-3" style="height: 34px; padding-top: 0; padding-bottom: 0; line-height: 32px; font-size: 12px; border-radius: 6px; border-color: #2b3d5b; cursor: pointer; width: 230px;">
-                                                <option value="">Mostrar todos los estatus</option>
-                                                <option value="Guardado para aprobación">Guardado para aprobación</option>
-                                                <option value="Autorizada">Autorizadas (Aprobadas)</option>
-                                                <option value="No autorizada">No autorizadas (Rechazadas)</option>
-                                            </select>
-                                        </div>
-
-                                        !-- 4. TOTAL --
-                                        <div id="contenedor-badge-total" class="flex-shrink-0"></div>
-                                    </div>
-                                </div>-->
                             </div>
 
                             <!-- PESTAÑAS (Nav-Pills Corporativos) -->
@@ -713,14 +602,22 @@
         }
     }
     ?>
+    <!-- <script>
+        const ES_CLIENTE_PORTAL = <php echo isset($_SESSION['id_usuario_cliente']) ? 'true' : 'false'; ?>;
+        const USER_PERFIL = "<php echo $_SESSION['perfil'] ?? 'cliente'; ?>";
+
+        const PERMISO_AUTORIZAR = "<php echo $permiso_autorizar; ?>";
+        const PERMISO_EDITAR_CERRADAS = "<php echo $permiso_editar_cerradas; ?>";
+    </script>
+    <script src="js/ver_cotizaciones.js"></script> -->
     <script>
-        const ES_CLIENTE_PORTAL = <?php echo isset($_SESSION['id_usuario_cliente']) ? 'true' : 'false'; ?>;
+        const ES_CLIENTE_PORTAL = <?php echo $es_cliente_portal_b2b ? 'true' : 'false'; ?>;
         const USER_PERFIL = "<?php echo $_SESSION['perfil'] ?? 'cliente'; ?>";
 
         const PERMISO_AUTORIZAR = "<?php echo $permiso_autorizar; ?>";
         const PERMISO_EDITAR_CERRADAS = "<?php echo $permiso_editar_cerradas; ?>";
     </script>
-    <script src="js/ver_cotizaciones.js"></script>
+    <script src="js/ver_cotizaciones.js?v=<?php echo file_exists(__DIR__ . '/../js/ver_cotizaciones.js') ? filemtime(__DIR__ . '/../js/ver_cotizaciones.js') : time(); ?>"></script>
 </body>
 
 </html>
