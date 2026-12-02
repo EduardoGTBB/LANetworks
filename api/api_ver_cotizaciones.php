@@ -309,7 +309,7 @@ try {
                     }
                     
                     // C. Inyectamos la capa de correos (Aislada por seguridad MVC)
-                    $ruta_mail = __DIR__ . '/../mails/mail_notificacion_logistica.php';
+                    $ruta_mail = __DIR__ . '/../mails/mail_notificacion_logistica_local.php';
                     
                     if (file_exists($ruta_mail)) {
                         require_once $ruta_mail;
@@ -406,7 +406,7 @@ try {
                     $fecha_est = $datosCliente['fecha_estimada_recepcion'] ?? '';
                     
                     // C. Inyectamos motor de correos de forma segura (MVC)
-                    $ruta_mail = __DIR__ . '/../mails/mail_solicitud_oc.php';
+                    $ruta_mail = __DIR__ . '/../mails/mail_solicitud_oc_local.php';
                     
                     if (file_exists($ruta_mail)) {
                         require_once $ruta_mail;
@@ -438,6 +438,17 @@ try {
 
             if (strlen($numero_recepcion) !== 10) {
                 echo json_encode(['status' => 'error', 'message' => 'El número de recepción debe tener exactamente 10 caracteres.']);
+                exit;
+            }
+
+            $id_cliente_sesion = (int)$_SESSION['id_usuario_cliente'];
+            $stmt = $pdo->prepare("SELECT ruta_oc, oc_cargada FROM cotizacion WHERE id_cotizacion = ? AND Usuario_empresa_id = ?");
+            $stmt->execute([$id_cotizacion, $id_cliente_sesion]);
+            $datos_actuales = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$datos_actuales) {
+                http_response_code(403);
+                echo json_encode(['status' => 'error', 'message' => 'Acceso denegado: La cotización no pertenece a tu cuenta.']);
                 exit;
             }
 
@@ -501,8 +512,8 @@ try {
             }
 
             // 3. Actualizamos la BD
-            $sql = "UPDATE cotizacion SET numero_recepcion = ?, ruta_oc = ?, oc_cargada = 'Y' WHERE id_cotizacion = ?";
-            if ($pdo->prepare($sql)->execute([$numero_recepcion, $ruta_final, $id_cotizacion])) {
+            $sql = "UPDATE cotizacion SET numero_recepcion = ?, ruta_oc = ?, oc_cargada = 'Y' WHERE id_cotizacion = ? AND Usuario_empresa_id = ?";
+            if ($pdo->prepare($sql)->execute([$numero_recepcion, $ruta_final, $id_cotizacion, $id_cliente_sesion])) {
                 
                 // ✨ 4. OPTIMIZACIÓN DE CORREO: Solo dispara si es la PRIMERA VEZ
                 if ($es_primera_carga) {
@@ -520,7 +531,7 @@ try {
                         $nombre_cliente_real = $_SESSION['nombre'] ?? 'Cliente';
                     }
 
-                    $admins = obtenerCorreosAdministradoresLAN($pdo);
+                    /* $admins = obtenerCorreosAdministradoresLAN($pdo);
                     
                     if (!empty($admins)) {
                         $ruta_mail = __DIR__ . '/../mails/mail_notificacion_admins_oc.php';
@@ -533,6 +544,14 @@ try {
                             // Disparamos una sola función con todo el arreglo
                             enviarCorreoFacturacionUnico($lista_correos_admins, $folio_real, $numero_recepcion, $nombre_cliente_real);
                         }
+                    } */
+                    $ruta_mail = __DIR__ . '/../mails/mail_notificacion_admins_oc_local.php';
+                    if (file_exists($ruta_mail)) {
+                        require_once $ruta_mail;
+                        // Envía directamente a recepcion@cotizador.la-analitical-mx.net
+                        enviarCorreoFacturacionUnico([], $folio_real, $numero_recepcion, $nombre_cliente_real);
+                    } else {
+                        error_log("Ciberseguridad: No se encontró el archivo de correo: " . $ruta_mail);
                     }
                 }
                 echo json_encode(['status' => 'success', 'message' => 'Orden de compra guardada/actualizada correctamente.']);
@@ -618,7 +637,7 @@ try {
             $palabras_nombre = array_filter(explode(' ', $nombre_pila));
             $nombre_saludo = (count($palabras_nombre) >= 2) ? $nombre_pila : trim($nombre_pila . ' ' . $apellido_pat);
 
-            $ruta_mail = __DIR__ . '/../mails/mail_enviar_cotizacion.php';
+            $ruta_mail = __DIR__ . '/../mails/mail_enviar_cotizacion_local.php';
             if (!file_exists($ruta_mail)) {
                 echo json_encode(['status' => 'error', 'message' => 'No se encontró mails/mail_enviar_cotizacion.php.']);
                 exit;
