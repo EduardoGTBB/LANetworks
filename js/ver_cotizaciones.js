@@ -319,10 +319,37 @@ $(document).ready(function () {
                         `;
                     }
 
-                    // <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-success py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="Autorizada (información completa)" data-tienedir="${yaTieneDirecciones}" data-folio="${folioVisual}"><i class="feather-check-circle me-2"></i> Autorizar</a></li>
-                    // <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-danger py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="No autorizada" data-tienedir="1" data-folio="${folioVisual}"><i class="feather-x-circle me-2"></i> Rechazar</a></li>
+                    // let fechaFiltro = cot.fecha_cot ? cot.fecha_cot : '';
 
-                    let fechaFiltro = cot.fecha_cot ? cot.fecha_cot : '';
+                    const limpiarFechaISO = (val) => {
+                        let s = String(val || '').trim();
+                        return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.substring(0, 10) : '';
+                    };
+
+                    let fechaCotLimpia = limpiarFechaISO(cot.fecha_cot);
+                    let fechaAutLimpia = limpiarFechaISO(cot.fecha_autorizacion);
+
+                    // Fecha operativa para el filtro de Periodo: nuevas autorizadas usan fecha_autorizacion; el resto fecha_cot
+                    let fechaFiltro = fechaAutLimpia || fechaCotLimpia;
+
+                    let htmlFechasCot = `
+                        <span class="fs-11 text-muted d-block mt-1" title="Fecha de elaboración">
+                            <i class="feather-calendar me-1"></i>${fechaCotLimpia}
+                        </span>
+                    `;
+
+                    // Si está autorizada y cuenta con fecha_autorizacion, mostramos solo el badge verde limpio
+
+                    /* <span class="fs-11 text-muted d-block mt-1">
+                                        <i class="feather-calendar me-1"></i>${cot.fecha_cot}
+                                    </span> */
+                    if (fechaAutLimpia && estatusTexto.startsWith('Autorizada')) {
+                        htmlFechasCot = `
+                            <span class="badge bg-soft-success text-success fw-bold d-inline-block mt-1 px-2 py-1" style="font-size: 11px;" title="Autorizada el ${fechaAutLimpia} | Elaborada el ${fechaCotLimpia}">
+                                Aut: ${fechaAutLimpia}
+                            </span>
+                        `;
+                    }
 
                     let tr = `
                         <tr>
@@ -332,9 +359,8 @@ $(document).ready(function () {
                                         <img class="img-fluid" src="assets/images/gallery/icono_cot.jpg" style="max-height: 24px;">
                                     </div>
                                     <a class="d-block fw-bold mb-0 text-dark fs-14">${folioVisual}</a>
-                                    <span class="fs-11 text-muted d-block mt-1">
-                                        <i class="feather-calendar me-1"></i>${cot.fecha_cot}
-                                    </span>
+                                    ${htmlFechasCot}
+
                                 </div>
                             </td>
                             
@@ -497,7 +523,7 @@ $(document).ready(function () {
     }
 
     // EVENTO PARA FILTRAR POR ESTATUS
-    $(document).on('change', '#filtro_estatus_tabla', function () {
+    /* $(document).on('change', '#filtro_estatus_tabla', function () {
         let valor = $(this).val();
         let $tablaDT = $('#tableMisCotizaciones').DataTable();
 
@@ -507,7 +533,7 @@ $(document).ready(function () {
         } else {
             $tablaDT.column(3).search('', true, false).draw();
         }
-    });
+    }); */
 
     cargarTablaPrincipal();
 
@@ -1323,13 +1349,16 @@ $(document).ready(function () {
     // >>>============================================== 
     // >>> 8. FLUJO DE AUTORIZAR / RECHAZAR (ONE-CLICK)
     // >>>============================================== 
-    $(document).on('click', '.btn-cambiar-estatus', function (e) {
+    $(document).off('click', '.btn-cambiar-estatus').on('click', '.btn-cambiar-estatus', function (e) {
         e.preventDefault();
-        let id_cot = $(this).data('id');
-        let nuevo_estatus = String($(this).data('estatus') || '');
-        let tiene_dir = parseInt($(this).data('tienedir')) || 0;
-        let sin_dir = parseInt($(this).data('sindir')) || 0;
-        let folio = $(this).data('folio');
+        let $link = $(this);
+        if ($link.data('procesando')) return;
+
+        let id_cot = $link.data('id');
+        let nuevo_estatus = String($link.data('estatus') || '');
+        let tiene_dir = parseInt($link.data('tienedir')) || 0;
+        let sin_dir = parseInt($link.data('sindir')) || 0;
+        let folio = $link.data('folio');
 
         let esAutorizar = nuevo_estatus.startsWith('Autorizada');
         let verbo = esAutorizar ? 'AUTORIZAR' : 'RECHAZAR';
@@ -1340,6 +1369,8 @@ $(document).ready(function () {
         }
 
         if (confirm(`¿Estás seguro de que deseas ${verbo} la cotización #${folio}?`)) {
+            $link.data('procesando', true);
+
             $.ajax({
                 url: 'api/api_ver_cotizaciones.php',
                 type: 'POST',
@@ -1354,6 +1385,9 @@ $(document).ready(function () {
                 },
                 error: function () {
                     alert("Error de red al actualizar el estatus.");
+                },
+                complete: function () {
+                    $link.data('procesando', false);
                 }
             });
         }
@@ -1361,14 +1395,16 @@ $(document).ready(function () {
     /* $(document).on('click', '.btn-cambiar-estatus', function (e) {
         e.preventDefault();
         let id_cot = $(this).data('id');
-        let nuevo_estatus = $(this).data('estatus');
-        let tiene_dir = parseInt($(this).data('tienedir'));
+        let nuevo_estatus = String($(this).data('estatus') || '');
+        let tiene_dir = parseInt($(this).data('tienedir')) || 0;
+        let sin_dir = parseInt($(this).data('sindir')) || 0;
         let folio = $(this).data('folio');
 
-        let verbo = (nuevo_estatus.includes('Autorizada')) ? 'AUTORIZAR' : 'RECHAZAR';
+        let esAutorizar = nuevo_estatus.startsWith('Autorizada');
+        let verbo = esAutorizar ? 'AUTORIZAR' : 'RECHAZAR';
 
-        if (nuevo_estatus.includes('Autorizada') && tiene_dir === 0) {
-            alert("⚠️ Acción denegada: La cotización #" + folio + " no tiene direcciones registradas.\n\nPor favor, da clic en el ícono del mapa antes de autorizarla.");
+        if (esAutorizar && (tiene_dir === 0 || sin_dir > 0)) {
+            alert("⚠️ Acción denegada: La cotización #" + folio + " tiene equipos sin dirección de certificado o envío.\n\nPor favor, da clic en el ícono del mapa antes de autorizarla.");
             return;
         }
 
@@ -1594,9 +1630,10 @@ $(document).ready(function () {
     }
 
     // >>>============================================== 
-    // >>> MOTOR DE EXPORTACIÓN INTELIGENTE CON RANGOS
+    // >>> MOTOR DE EXPORTACIÓN INTELIGENTE (.XLS BIFF8 VIA JSON)
     // >>>============================================== 
-    let excelExportParams_TMP = {}; // Objeto temporal para retener los datos
+    let excelExportParams_TMP = {};
+    let exportandoExcel = false;
 
     $(document).off('click', '.btn-exportar-filtrado').on('click', '.btn-exportar-filtrado', function (e) {
         e.preventDefault();
@@ -1604,6 +1641,10 @@ $(document).ready(function () {
         // 🛡️ ZERO TRUST FRONTEND: Abortar si es un cliente B2B
         if (typeof ES_CLIENTE_PORTAL !== 'undefined' && ES_CLIENTE_PORTAL === true) {
             alert("No tienes los privilegios necesarios para exportar reportes.");
+            return false;
+        }
+
+        if (exportandoExcel) {
             return false;
         }
 
@@ -1617,37 +1658,114 @@ $(document).ready(function () {
         let $tablaDT = $('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
         let busqueda = $tablaDT.search() || '';
 
-        // Guardamos los filtros en la variable temporal
         excelExportParams_TMP = {
-            tipo: tipo, scope: scope, estatus: estatus,
-            f_inicio: f_inicio, f_fin: f_fin, categoria: categoria, busqueda: busqueda
+            tipo: tipo,
+            scope: scope,
+            estatus: estatus,
+            f_inicio: f_inicio,
+            f_fin: f_fin,
+            categoria: categoria,
+            busqueda: busqueda
         };
 
         if (tipo === 'laboratorio') {
-            // ✨ Si es reporte de lab, abrimos el modal primero
             $('#modalSelectLaboratorioExcel').modal('show');
         } else {
-            // Si es comercial, descargamos directo (no lleva laboratorio)
             descargarReporteExcel(null);
         }
     });
 
-    // Acción cuando dan click en alguno de los dos laboratorios del modal
-    $(document).on('click', '.btn-confirmar-lab-excel', function () {
-        let labElegido = $(this).data('lab'); $('#modalSelectLaboratorioExcel').modal('hide');
+    $(document).off('click', '.btn-confirmar-lab-excel').on('click', '.btn-confirmar-lab-excel', function () {
+        let labElegido = $(this).data('lab');
+        $('#modalSelectLaboratorioExcel').modal('hide');
         descargarReporteExcel(labElegido);
     });
 
-    // Función constructora final de URL
     function descargarReporteExcel(laboratorio) {
-        let p = excelExportParams_TMP;
-        let base_url = `api/api_exportar_excel.php?tipo=${p.tipo}&scope=${p.scope}&estatus=${encodeURIComponent(p.estatus)}&fecha_inicio=${encodeURIComponent(p.f_inicio)}&fecha_fin=${encodeURIComponent(p.f_fin)}&pedido_inicio=${window.filtroPedidoInicio}&pedido_fin=${window.filtroPedidoFin}&categoria=${encodeURIComponent(p.categoria)}&search=${encodeURIComponent(p.busqueda)}`;
-
-        if (laboratorio !== null) {
-            base_url += `&laboratorio=${laboratorio}`;
+        if (typeof XLSX === 'undefined') {
+            alert("No se pudo cargar el componente de Excel (SheetJS). Verifica tu conexión a internet y recarga la página.");
+            return;
         }
 
-        window.open(base_url, '_blank');
+        let p = excelExportParams_TMP;
+        let queryParams = {
+            formato: 'json',
+            tipo: p.tipo,
+            scope: p.scope,
+            estatus: p.estatus,
+            fecha_inicio: p.f_inicio,
+            fecha_fin: p.f_fin,
+            pedido_inicio: window.filtroPedidoInicio || '',
+            pedido_fin: window.filtroPedidoFin || '',
+            categoria: p.categoria,
+            search: p.busqueda
+        };
+
+        if (laboratorio !== null) {
+            queryParams.laboratorio = laboratorio;
+        }
+
+        exportandoExcel = true;
+
+        $.ajax({
+            url: 'api/api_exportar_excel.php',
+            method: 'GET',
+            data: queryParams,
+            dataType: 'json',
+            cache: false,
+            success: function (res) {
+                if (!res || res.status !== 'success' || !Array.isArray(res.rows)) {
+                    alert("Error: " + (res && res.message ? res.message : "No se pudieron obtener los datos del reporte."));
+                    return;
+                }
+
+                if (res.totalRows === 0) {
+                    alert("No hay cotizaciones que coincidan con los filtros seleccionados para exportar.");
+                    return;
+                }
+
+                try {
+                    const ws = XLSX.utils.aoa_to_sheet(res.rows);
+
+                    // Aplicar formato moneda ($#,##0.00) conservando el valor numérico puro en Excel/Aspel SAE
+                    if (ws['!ref'] && Array.isArray(res.currencyCols) && res.currencyCols.length > 0) {
+                        const rango = XLSX.utils.decode_range(ws['!ref']);
+                        for (let R = 1; R <= rango.e.r; ++R) {
+                            res.currencyCols.forEach(function (C) {
+                                const refCelda = XLSX.utils.encode_cell({ r: R, c: C });
+                                const celda = ws[refCelda];
+                                if (celda && celda.t === 'n') {
+                                    celda.z = '$#,##0.00';
+                                }
+                            });
+                        }
+                    }
+
+                    if (Array.isArray(res.colWidths) && res.colWidths.length > 0) {
+                        ws['!cols'] = res.colWidths;
+                    }
+
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, res.sheetName || 'Reporte');
+
+                    // bookType: 'biff8' genera un .xls binario real (Excel 97-2003) compatible con Aspel SAE
+                    XLSX.writeFile(wb, res.filename || 'Reporte_LAN.xls', { bookType: 'biff8' });
+                } catch (err) {
+                    console.error('Error al construir archivo XLS:', err);
+                    alert("Ocurrió un error al generar el archivo .xls en el navegador.");
+                }
+            },
+            error: function (xhr) {
+                let msg = "Error al consultar el servidor para generar el reporte.";
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                alert(msg);
+            },
+            complete: function () {
+                exportandoExcel = false;
+            }
+        });
     }
 
     // >>>============================================== 
@@ -1691,11 +1809,139 @@ $(document).ready(function () {
     let mesActualFormato = hoyDate.getFullYear() + '-' + String(hoyDate.getMonth() + 1).padStart(2, '0');
     $('#input_mes_filtro').val(mesActualFormato);
 
-    $('#btn_cancelar_periodo').on('click', function () {
-        $('#btnFiltroPeriodo').dropdown('toggle'); // Cierra el menú
+    // Helper seguro para cerrar el dropdown de periodo en Bootstrap 5
+    function cerrarDropdownPeriodo() {
+        const btnEl = document.getElementById('btnFiltroPeriodo');
+        if (!btnEl) return;
+
+        if (typeof bootstrap !== 'undefined' && bootstrap.Dropdown) {
+            bootstrap.Dropdown.getOrCreateInstance(btnEl).hide();
+        } else if (typeof $.fn.dropdown === 'function') {
+            $(btnEl).dropdown('hide');
+        } else {
+            $(btnEl).removeClass('show').attr('aria-expanded', 'false');$(btnEl).next('.dropdown-menu').removeClass('show');
+        }
+    }
+
+    $('#btn_cancelar_periodo').off('click').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        cerrarDropdownPeriodo();
     });
 
     // NUEVA FUNCIÓN: LIMPIAR FILTRO
+    $('#btn_limpiar_periodo').off('click').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        window.filtroFechaInicio = '';
+        window.filtroFechaFin = '';
+        window.filtroPedidoInicio = '';
+        window.filtroPedidoFin = '';
+
+        $('#pedido_inicio_filtro').val('');
+        $('#pedido_fin_filtro').val('');
+        $('#fecha_inicio_filtro').val('');
+        $('#fecha_fin_filtro').val('');
+
+        let hoyDate = new Date();
+        let mesActualFormato = hoyDate.getFullYear() + '-' + String(hoyDate.getMonth() + 1).padStart(2, '0');
+        $('#input_mes_filtro').val(mesActualFormato);
+
+        $('#radio_mes').prop('checked', true);
+        toggleFechas();
+
+        $('#texto_periodo').text('Periodo: Todos');
+
+        let $tablaDT =$('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
+        $tablaDT.draw();
+
+        cerrarDropdownPeriodo();
+    });
+
+    // APLICAR FILTRO SELECCIONADO (Mes, Rango de Fechas o Rango de Pedidos)
+    $('#btn_aceptar_periodo').off('click').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        let tipo = $('input[name="tipo_filtro_fecha"]:checked').val();
+        let textoFiltro = 'Periodo: Todos';
+
+        window.filtroFechaInicio = '';
+        window.filtroFechaFin = '';
+        window.filtroPedidoInicio = '';
+        window.filtroPedidoFin = '';
+
+        if (tipo === 'mes') {
+            let valMes = $('#input_mes_filtro').val();
+
+            if (valMes) {
+                let parts = valMes.split('-');
+                let y = parseInt(parts[0], 10);
+                let m = parseInt(parts[1], 10);
+
+                window.filtroFechaInicio = `${y}-${String(m).padStart(2, '0')}-01`;
+
+                let ultimoDia = new Date(y, m, 0).getDate();
+                window.filtroFechaFin = `${y}-${String(m).padStart(2, '0')}-${ultimoDia}`;
+
+                let dateObj = new Date(y, m - 1, 1);
+                let mesTexto = dateObj.toLocaleString('es-ES', { month: 'short' }).toUpperCase();
+                textoFiltro = `MES: ${mesTexto} ${y}`;
+            }
+        } else if (tipo === 'rango') {
+            let inicio = $('#fecha_inicio_filtro').val();
+            let fin = $('#fecha_fin_filtro').val();
+
+            if (inicio && fin) {
+                if (inicio > fin) {
+                    alert("La fecha de inicio no puede ser mayor a la fecha final.");
+                    return;
+                }
+                window.filtroFechaInicio = inicio;
+                window.filtroFechaFin = fin;
+
+                let iniArr = inicio.split('-');
+                let finArr = fin.split('-');
+                textoFiltro = `RANGO: ${iniArr[2]}/${iniArr[1]}/${iniArr[0].slice(2)} AL ${finArr[2]}/${finArr[1]}/${finArr[0].slice(2)}`;
+            } else {
+                alert("Por favor selecciona ambas fechas.");
+                return;
+            }
+        } else if (tipo === 'pedido') {
+            let p_inicio_raw = $('#pedido_inicio_filtro').val().trim().toUpperCase();
+            let p_fin_raw = $('#pedido_fin_filtro').val().trim().toUpperCase();
+
+            if (p_inicio_raw !== '' && p_fin_raw !== '') {
+                let num_inicio = parseInt(p_inicio_raw.replace(/[^0-9]/g, ''), 10);
+                let num_fin = parseInt(p_fin_raw.replace(/[^0-9]/g, ''), 10);
+
+                if (num_inicio > num_fin) {
+                    alert("El folio inicial no puede ser mayor al final.");
+                    return;
+                }
+
+                window.filtroPedidoInicio = p_inicio_raw;
+                window.filtroPedidoFin = p_fin_raw;
+                textoFiltro = `FOLIOS: ${p_inicio_raw} AL ${p_fin_raw}`;
+            } else {
+                alert("Por favor ingresa ambos folios (Ej. 10-N a 20-N).");
+                return;
+            }
+        }
+
+        $('#texto_periodo').text(textoFiltro);
+
+        let $tablaDT =$('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
+        $tablaDT.draw();
+
+        cerrarDropdownPeriodo();
+    });
+    /* $('#btn_cancelar_periodo').on('click', function () {
+        $('#btnFiltroPeriodo').dropdown('toggle'); // Cierra el menú
+    });
+
+    // LIMPIAR FILTRO
     $('#btn_limpiar_periodo').on('click', function () {
         window.filtroFechaInicio = '';
         window.filtroFechaFin = '';
@@ -1706,8 +1952,8 @@ $(document).ready(function () {
         $('#pedido_fin_filtro').val('');
         $('#fecha_inicio_filtro').val('');
         $('#fecha_fin_filtro').val('');
-        /* $('#texto_periodo').text('Periodo: Todos');
-        $('#btnFiltroPeriodo').dropdown('toggle'); */
+        * $('#texto_periodo').text('Periodo: Todos');
+        $('#btnFiltroPeriodo').dropdown('toggle'); *
 
         // 3. Restauramos el mes por defecto (Mes actual)
         let hoyDate = new Date();
@@ -1726,7 +1972,6 @@ $(document).ready(function () {
         $tablaDT.draw();
     });
 
-    // APLICAR FILTRO SELECCIONADO (Mes, Rango de Fechas o Rango de Pedidos)
     $('#btn_aceptar_periodo').on('click', function () {
         let tipo = $('input[name="tipo_filtro_fecha"]:checked').val();
         let textoFiltro = 'Periodo: Todos';
@@ -1777,7 +2022,7 @@ $(document).ready(function () {
             }
         }
         // Lógica para 'pedido' (Folios)
-        /* else if (tipo === 'pedido') {
+        * else if (tipo === 'pedido') {
             let p_inicio = parseInt($('#pedido_inicio_filtro').val(), 10);
             let p_fin = parseInt($('#pedido_fin_filtro').val(), 10);
 
@@ -1793,7 +2038,7 @@ $(document).ready(function () {
                 alert("Por favor ingresa ambos folios (números).");
                 return;
             }
-        } */
+        } *
         else if (tipo === 'pedido') {
             let p_inicio_raw = $('#pedido_inicio_filtro').val().trim().toUpperCase();
             let p_fin_raw = $('#pedido_fin_filtro').val().trim().toUpperCase();
@@ -1824,7 +2069,7 @@ $(document).ready(function () {
         // Disparamos la recarga de DataTables
         let $tablaDT = $('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
         $tablaDT.draw();
-    });
+    }); */
 
     // Extensión de Búsqueda Personalizada en DataTables
     $.fn.dataTable.ext.search.push(

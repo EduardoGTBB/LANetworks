@@ -69,6 +69,9 @@ $es_multisucursal = empty($cot['Sucursal_id']);
 $es_modo_pdf      = isset($_GET['modo_pdf']);
 $es_laboratorio   = (!$es_cliente_b2b && isset($_GET['tipo']) && $_GET['tipo'] === 'lab');
 
+// Bandera de control: cambiar a true si en el futuro laboratorio requiere ver la fecha de autorización
+$mostrar_fecha_aut_lab = false;
+
 // 2. Detalles de la cotización con orden determinista
 $sqlDet = "SELECT d.*, p.descripcion_product, p.clave_product, p.puntos_calibracion,
            pf.pf_equipo, pf.pf_calibracion,
@@ -461,8 +464,15 @@ if ($es_multisucursal) {
                             </span>
                         </div>
                         <p class="m-0"><strong>Fecha de elaboración:</strong> <?php echo date('d/m/Y', strtotime((string)$cot['fecha_cot'])); ?></p>
+
                         <?php if (!$es_laboratorio): ?>
                             <p class="m-0"><strong>Fecha de vencimiento:</strong> <?php echo date('d/m/Y', strtotime((string)$cot['fecha_cot'] . ' + 30 days')); ?></p>
+                        <?php endif; ?>
+
+                        <?php if (!empty($cot['fecha_autorizacion']) && (!$es_laboratorio || $mostrar_fecha_aut_lab)): ?>
+                            <p class="m-0" style="color: #198754;">
+                                <strong>Fecha de autorización:</strong> <?php echo date('d/m/Y', strtotime((string)$cot['fecha_autorizacion'])); ?>
+                            </p>
                         <?php endif; ?>
                         <p class="m-0"><strong>Moneda:</strong> Pesos</p>
                     </div>

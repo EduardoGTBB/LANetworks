@@ -203,7 +203,7 @@
                                             <th class="text-center" width="15%">Estatus</th>
                                             <th class="d-none">Categoría</th>
                                             <th class="d-none">Mes</th>
-                                            <th class="text-center" width="15%" class="text-center">Acciones</th>
+                                            <th class="text-center" width="15%">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tabla-cotizaciones">
@@ -602,22 +602,21 @@
         }
     }
     ?>
-    <!-- <script>
-        const ES_CLIENTE_PORTAL = <php echo isset($_SESSION['id_usuario_cliente']) ? 'true' : 'false'; ?>;
-        const USER_PERFIL = "<php echo $_SESSION['perfil'] ?? 'cliente'; ?>";
 
-        const PERMISO_AUTORIZAR = "<php echo $permiso_autorizar; ?>";
-        const PERMISO_EDITAR_CERRADAS = "<php echo $permiso_editar_cerradas; ?>";
-    </script>
-    <script src="js/ver_cotizaciones.js"></script> -->
     <script>
         const ES_CLIENTE_PORTAL = <?php echo $es_cliente_portal_b2b ? 'true' : 'false'; ?>;
-        const USER_PERFIL = "<?php echo $_SESSION['perfil'] ?? 'cliente'; ?>";
-
-        const PERMISO_AUTORIZAR = "<?php echo $permiso_autorizar; ?>";
-        const PERMISO_EDITAR_CERRADAS = "<?php echo $permiso_editar_cerradas; ?>";
+        const USER_PERFIL = "<?php echo htmlspecialchars($_SESSION['perfil'] ?? 'cliente', ENT_QUOTES, 'UTF-8'); ?>";
+        const PERMISO_AUTORIZAR = "<?php echo htmlspecialchars($permiso_autorizar, ENT_QUOTES, 'UTF-8'); ?>";
+        const PERMISO_EDITAR_CERRADAS = "<?php echo htmlspecialchars($permiso_editar_cerradas, ENT_QUOTES, 'UTF-8'); ?>";
     </script>
+
+    <?php if (!$es_cliente_portal_b2b): ?>
+        <!-- SheetJS 0.20.3 (CDN oficial) para generar .xls binario (BIFF8) compatible con Aspel SAE -->
+        <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" referrerpolicy="no-referrer"></script>
+    <?php endif; ?>
+
     <script src="js/ver_cotizaciones.js?v=<?php echo file_exists(__DIR__ . '/../js/ver_cotizaciones.js') ? filemtime(__DIR__ . '/../js/ver_cotizaciones.js') : time(); ?>"></script>
+
 </body>
 
 </html>

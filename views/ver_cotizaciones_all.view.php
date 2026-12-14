@@ -1171,23 +1171,13 @@
     <script src="assets/vendors/js/select2-active.min.js"></script>
     <script src="assets/vendors/js/jquery.time-to.min.js "></script>
     <!--! END: Vendors JS !-->
-    <!--! BEGIN: Apps Init  !-->
-    <script src="assets/js/common-init.min.js"></script>
-    <script src="assets/js/widgets-tables-init.min.js"></script>
-    <!--! END: Apps Init !-->
+
     <!--! BEGIN: Theme Customizer  !-->
     <!-- <script src="assets/js/theme-customizer-init.min.js"></script> -->
     <!--! END: Theme Customizer !-->
     <!-- <script src="js/utils_sucursales.js"></script> -->
-    <script src="js/ver_cotizaciones_all.js"></script>
-
-    <!-- <script>
-        const ES_CLIENTE_PORTAL = ?php echo isset($_SESSION['id_usuario_cliente']) ? 'true' : 'false'; ?>;
-    </script> -->
-
-    <!-- CIBERSEGURIDAD UI: Declaramos los permisos globales -->
-    <script src="assets/js/widgets-tables-init.min.js"></script>
-    <!--! BEGIN: Apps Init !-->
+    
+    <!--! BEGIN: Apps Init  !-->
     <script src="assets/js/common-init.min.js"></script>
     <script src="assets/js/widgets-tables-init.min.js"></script>
     <!--! END: Apps Init !-->
@@ -1216,31 +1206,13 @@
         const PERMISO_AUTORIZAR = "<?php echo htmlspecialchars($permiso_autorizar, ENT_QUOTES, 'UTF-8'); ?>";
         const PERMISO_EDITAR_CERRADAS = "<?php echo htmlspecialchars($permiso_editar_cerradas, ENT_QUOTES, 'UTF-8'); ?>";
     </script>
+
+    <?php if (!$es_cliente_portal_b2b): ?>
+        <!-- SheetJS 0.20.3 (CDN oficial) para generar .xls binario (BIFF8) compatible con Aspel SAE -->
+        <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" referrerpolicy="no-referrer"></script>
+    <?php endif; ?>
+
     <script src="js/ver_cotizaciones_all.js?v=<?php echo file_exists(__DIR__ . '/../js/ver_cotizaciones_all.js') ? filemtime(__DIR__ . '/../js/ver_cotizaciones_all.js') : time(); ?>"></script>
-    <!-- <php
-    require_once 'api/config.php';
-    
-    $permiso_autorizar = 'Desactivado';
-    $permiso_editar_cerradas = 'Desactivado';
-    
-    if (isset($_SESSION['id_user_admin']) && isset($pdo)) {
-        // ✨ CAMBIO: Extraemos ambas columnas de seguridad
-        $stmtPerm = $pdo->prepare("SELECT mp_autorizar_cotiz, mp_editar_cerradas FROM usuarios_admin WHERE id_user_admin = ?");
-        $stmtPerm->execute([$_SESSION['id_user_admin']]);
-        $resPerm = $stmtPerm->fetch(PDO::FETCH_ASSOC);
-        
-        if ($resPerm) {
-            $permiso_autorizar = $resPerm['mp_autorizar_cotiz'] ?? 'Desactivado';
-            $permiso_editar_cerradas = $resPerm['mp_editar_cerradas'] ?? 'Desactivado';
-        }
-    }
-    ?>
-    <script>
-        const ES_CLIENTE_PORTAL = false;
-        const USER_PERFIL = "<php echo $_SESSION['perfil'] ?? 'admin'; ?>";
-        const PERMISO_AUTORIZAR = "<php echo $permiso_autorizar; ?>";
-        const PERMISO_EDITAR_CERRADAS = "<php echo $permiso_editar_cerradas; ?>"; // ✨ NUEVO
-    </script> -->
 </body>
 
 </html>

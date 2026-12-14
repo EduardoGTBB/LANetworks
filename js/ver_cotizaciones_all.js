@@ -1,5 +1,4 @@
 $(document).ready(function () {
-
     $('#edit_estatus, #tipo_precio, #edit_filtro_tipo_producto').each(function () {
         // Destruimos la inicialización automática del template
         if ($(this).hasClass('select2-hidden-accessible')) {
@@ -309,11 +308,34 @@ $(document).ready(function () {
                         `;
                     }
 
-                   /*  <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-success py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="Autorizada (información completa)" data-tienedir="${yaTieneDirecciones}" data-folio="${folioVisual}"><i class="feather-check-circle me-2"></i> Autorizar</a></li>
-                    <li><a class="dropdown-item btn-cambiar-estatus fw-bold text-danger py-2" href="#" data-id="${cot.id_cotizacion}" data-estatus="No autorizada" data-tienedir="1" data-folio="${folioVisual}"><i class="feather-x-circle me-2"></i> Rechazar</a></li> */
-                    let fechaFiltro = cot.fecha_cot ? cot.fecha_cot : '';
+                    // let fechaFiltro = cot.fecha_cot ? cot.fecha_cot : '';
+
+                    // Sanitización defensiva: solo permitimos el formato YYYY-MM-DD
+                    let fechaCotLimpia = cot.fecha_cot ? String(cot.fecha_cot).substring(0, 10) : '';
+                    let fechaAutLimpia = cot.fecha_autorizacion ? String(cot.fecha_autorizacion).substring(0, 10) : '';
+
+                    // Fecha operativa para filtros: nuevas autorizadas usan fecha_autorizacion; históricas/pendientes usan fecha_cot
+                    let fechaFiltro = fechaAutLimpia || fechaCotLimpia;
+
+                    let htmlFechasCot = `
+                        <span class="fs-11 text-muted d-block mt-1" title="Fecha de elaboración">
+                            <i class="feather-calendar me-1"></i>${fechaCotLimpia}
+                        </span>
+                    `;
+
+                    // Si está autorizada y tiene fecha_autorizacion, mostramos solo el badge verde limpio
+                    if (fechaAutLimpia && estatusTexto.startsWith('Autorizada')) {
+                        htmlFechasCot = `
+                            <span class="badge bg-soft-success text-success fw-bold d-inline-block mt-1 px-2 py-1" style="font-size: 11px;" title="Autorizada el ${fechaAutLimpia} | Elaborada el ${fechaCotLimpia}">
+                                Aut: ${fechaAutLimpia}
+                            </span>
+                        `;
+                    }
 
                     // 6. CONSTRUCCIÓN DE LA FILA FINAL (El orden importa para los filtros)
+                    /*  <span class="fs-11 text-muted d-block mt-1">
+                                        <i class="feather-calendar me-1"></i>${cot.fecha_cot}
+                                    </span> */
                     let tr = `
                         <tr>
                             <td class="align-middle">
@@ -322,9 +344,7 @@ $(document).ready(function () {
                                         <img class="img-fluid" src="assets/images/gallery/icono_cot.jpg" style="max-height: 24px;">
                                     </div>
                                     <a class="d-block fw-bold mb-0 text-dark fs-14">${folioVisual}</a>
-                                    <span class="fs-11 text-muted d-block mt-1">
-                                        <i class="feather-calendar me-1"></i>${cot.fecha_cot}
-                                    </span>
+                                    ${htmlFechasCot}
                                 </div>
                             </td>
                             
@@ -1588,7 +1608,7 @@ $(document).ready(function () {
         }
     }
 
-    $(document).on('click', '.btn-exportar-filtrado', function (e) {
+    /* $(document).on('click', '.btn-exportar-filtrado', function (e) {
         e.preventDefault();
 
         let tipo = $(this).data('tipo');
@@ -1599,8 +1619,8 @@ $(document).ready(function () {
 
         let url = `api/api_exportar_excel.php?tipo=${tipo}&scope=${scope}&estatus=${encodeURIComponent(estatus)}&categoria=${encodeURIComponent(categoria)}&search=${encodeURIComponent(busqueda)}`;
         window.open(url, '_blank');
-    });
-
+    });*/
+    
     // >>>============================================== 
     // >>>  MOTOR AVANZADO DE RANGOS DE FECHA Y ESTATUS
     // >>>============================================== 
@@ -1651,12 +1671,32 @@ $(document).ready(function () {
     let mesActualFormato = hoyDate.getFullYear() + '-' + String(hoyDate.getMonth() + 1).padStart(2, '0');
     $('#input_mes_filtro').val(mesActualFormato);
 
-    $('#btn_cancelar_periodo').on('click', function() {
-        $('#btnFiltroPeriodo').dropdown('toggle'); // Cierra el menú
+    // Helper seguro para cerrar el dropdown de periodo en Bootstrap 5
+    function cerrarDropdownPeriodo() {
+        const btnEl = document.getElementById('btnFiltroPeriodo');
+        if (!btnEl) return;
+
+        if (typeof bootstrap !== 'undefined' && bootstrap.Dropdown) {
+            bootstrap.Dropdown.getOrCreateInstance(btnEl).hide();
+        } else if (typeof $.fn.dropdown === 'function') {
+            $(btnEl).dropdown('hide');
+        } else {
+            $(btnEl).removeClass('show').attr('aria-expanded', 'false');
+            $(btnEl).next('.dropdown-menu').removeClass('show');
+        }
+    }
+
+    $('#btn_cancelar_periodo').off('click').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        cerrarDropdownPeriodo();
     });
 
-    //  NUEVA FUNCIÓN: LIMPIAR FILTRO
-    $('#btn_limpiar_periodo').on('click', function () {
+    // NUEVA FUNCIÓN: LIMPIAR FILTRO
+    $('#btn_limpiar_periodo').off('click').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
         // 1. Limpiamos variables globales
         window.filtroFechaInicio = '';
         window.filtroFechaFin = '';
@@ -1680,13 +1720,16 @@ $(document).ready(function () {
 
         // 5. Restauramos textos y cerramos el menú
         $('#texto_periodo').text('Periodo: Todos');
-        $('#btnFiltroPeriodo').dropdown('toggle');
+        cerrarDropdownPeriodo();
 
         let $tablaDT = $('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
         $tablaDT.draw();
     });
 
-    $('#btn_aceptar_periodo').on('click', function () {
+    $('#btn_aceptar_periodo').off('click').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
         let tipo = $('input[name="tipo_filtro_fecha"]:checked').val();
         let textoFiltro = 'Periodo: Todos';
 
@@ -1718,9 +1761,9 @@ $(document).ready(function () {
             let fin = $('#fecha_fin_filtro').val();
 
             if (inicio && fin) {
-                if (inicio > fin) { 
-                    alert("La fecha de inicio no puede ser mayor a la fecha final."); 
-                    return; 
+                if (inicio > fin) {
+                    alert("La fecha de inicio no puede ser mayor a la fecha final.");
+                    return;
                 }
                 window.filtroFechaInicio = inicio;
                 window.filtroFechaFin = fin;
@@ -1735,32 +1778,31 @@ $(document).ready(function () {
         } else if (tipo === 'pedido') {
             let p_inicio_raw = $('#pedido_inicio_filtro').val().trim().toUpperCase();
             let p_fin_raw = $('#pedido_fin_filtro').val().trim().toUpperCase();
-            
+
             if (p_inicio_raw !== '' && p_fin_raw !== '') {
-                // Extraemos solo el número para validar el rango matemático (Ej: 10 no debe ser mayor a 20)
                 let num_inicio = parseInt(p_inicio_raw.replace(/[^0-9]/g, ''), 10);
                 let num_fin = parseInt(p_fin_raw.replace(/[^0-9]/g, ''), 10);
-                
-                if (num_inicio > num_fin) { 
-                    alert("El folio inicial no puede ser mayor al final."); 
-                    return; 
+
+                if (num_inicio > num_fin) {
+                    alert("El folio inicial no puede ser mayor al final.");
+                    return;
                 }
                 window.filtroPedidoInicio = p_inicio_raw;
                 window.filtroPedidoFin = p_fin_raw;
                 textoFiltro = `FOLIOS: ${p_inicio_raw} AL ${p_fin_raw}`;
             } else {
-                alert("Por favor ingresa ambos folios (Ej. 10-N a 20-N)."); 
+                alert("Por favor ingresa ambos folios (Ej. 10-N a 20-N).");
                 return;
             }
         }
 
-        // Actualizamos el botón visual y cerramos el menú
+        // Actualizamos el botón visual, aplicamos el filtro en DataTables y cerramos el menú
         $('#texto_periodo').text(textoFiltro);
-        $('#btnFiltroPeriodo').dropdown('toggle');
 
-        // Disparamos la recarga de DataTables
         let $tablaDT = $('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
         $tablaDT.draw();
+
+        cerrarDropdownPeriodo();
     });
 
     // EXTENSIÓN DE BÚSQUEDA PERSONALIZADA DATA-TABLES (Fechas y Folios)
@@ -1849,11 +1891,12 @@ $(document).ready(function () {
             $tablaDT.column(3).search('', true, false).draw();
         }
     });
-
+    
     // >>>============================================== 
-    // >>>  MOTOR DE EXPORTACIÓN INTELIGENTE (LABORATORIOS)
+    // >>>  MOTOR DE EXPORTACIÓN INTELIGENTE (.XLS BIFF8 VIA JSON)
     // >>>============================================== 
-    let excelExportParams_TMP = {}; // Objeto temporal para retener los datos
+    let excelExportParams_TMP = {};
+    let exportandoExcel = false;
 
     $(document).off('click', '.btn-exportar-filtrado').on('click', '.btn-exportar-filtrado', function (e) {
         e.preventDefault();
@@ -1864,48 +1907,131 @@ $(document).ready(function () {
             return false;
         }
 
+        if (exportandoExcel) {
+            return false;
+        }
+
         let tipo = $(this).attr('data-tipo') || $(this).data('tipo');
         let scope = $(this).attr('data-scope') || $(this).data('scope') || 'todas';
         let estatus = $('#filtro_estatus_tabla').val() || '';
         let f_inicio = window.filtroFechaInicio || '';
         let f_fin = window.filtroFechaFin || '';
         let categoria = (window.pestanaActivaCotizaciones === 'TODOS' || window.pestanaActivaCotizaciones === 'CANCELADAS') ? '' : window.pestanaActivaCotizaciones;
-        
-        let $tablaDT =$('#tableMisCotizaciones').length ? $('#tableMisCotizaciones').DataTable() : $('#tableAllCotizaciones').DataTable();
+
+        let $tablaDT = $('#tableAllCotizaciones').length ? $('#tableAllCotizaciones').DataTable() : $('#tableMisCotizaciones').DataTable();
         let busqueda = $tablaDT.search() || '';
 
         excelExportParams_TMP = {
-            tipo: tipo, scope: scope, estatus: estatus, 
-            f_inicio: f_inicio, f_fin: f_fin, categoria: categoria, busqueda: busqueda
+            tipo: tipo,
+            scope: scope,
+            estatus: estatus,
+            f_inicio: f_inicio,
+            f_fin: f_fin,
+            categoria: categoria,
+            busqueda: busqueda
         };
 
         if (tipo === 'laboratorio') {
-            //  Si es reporte de lab, abrimos el modal primero
             $('#modalSelectLaboratorioExcel').modal('show');
         } else {
-            // Si es comercial, descargamos directo (no lleva laboratorio)
             descargarReporteExcel(null);
         }
     });
 
     // Acción cuando dan click en alguno de los dos laboratorios del modal
-    $(document).on('click', '.btn-confirmar-lab-excel', function() {
-        let labElegido = $(this).data('lab');$('#modalSelectLaboratorioExcel').modal('hide');
+    $(document).off('click', '.btn-confirmar-lab-excel').on('click', '.btn-confirmar-lab-excel', function () {
+        let labElegido = $(this).data('lab');
+        $('#modalSelectLaboratorioExcel').modal('hide');
         descargarReporteExcel(labElegido);
     });
 
-    // Función constructora final de URL
+    // Petición segura JSON -> generación de .xls binario (BIFF8) compatible con Aspel SAE
     function descargarReporteExcel(laboratorio) {
-        let p = excelExportParams_TMP;
-        let base_url = `api/api_exportar_excel.php?tipo=${p.tipo}&scope=${p.scope}&estatus=${encodeURIComponent(p.estatus)}&fecha_inicio=${encodeURIComponent(p.f_inicio)}&fecha_fin=${encodeURIComponent(p.f_fin)}&pedido_inicio=${window.filtroPedidoInicio}&pedido_fin=${window.filtroPedidoFin}&categoria=${encodeURIComponent(p.categoria)}&search=${encodeURIComponent(p.busqueda)}`;
-        
-        if (laboratorio !== null) {
-            base_url += `&laboratorio=${laboratorio}`;
+        if (typeof XLSX === 'undefined') {
+            alert("No se pudo cargar el componente de Excel (SheetJS). Verifica tu conexión a internet y recarga la página.");
+            return;
         }
-        
-        window.open(base_url, '_blank');
-    }
 
+        let p = excelExportParams_TMP;
+        let queryParams = {
+            formato: 'json',
+            tipo: p.tipo,
+            scope: p.scope,
+            estatus: p.estatus,
+            fecha_inicio: p.f_inicio,
+            fecha_fin: p.f_fin,
+            pedido_inicio: window.filtroPedidoInicio || '',
+            pedido_fin: window.filtroPedidoFin || '',
+            categoria: p.categoria,
+            search: p.busqueda
+        };
+
+        if (laboratorio !== null) {
+            queryParams.laboratorio = laboratorio;
+        }
+
+        exportandoExcel = true;
+
+        $.ajax({
+            url: 'api/api_exportar_excel.php',
+            method: 'GET',
+            data: queryParams,
+            dataType: 'json',
+            cache: false,
+            success: function (res) {
+                if (!res || res.status !== 'success' || !Array.isArray(res.rows)) {
+                    alert("Error: " + (res && res.message ? res.message : "No se pudieron obtener los datos del reporte."));
+                    return;
+                }
+
+                if (res.totalRows === 0) {
+                    alert("No hay cotizaciones que coincidan con los filtros seleccionados para exportar.");
+                    return;
+                }
+
+                try {
+                    const ws = XLSX.utils.aoa_to_sheet(res.rows);
+
+                    // Formato moneda ($#,##0.00) conservando el valor numérico puro para Excel / Aspel SAE
+                    if (ws['!ref'] && Array.isArray(res.currencyCols) && res.currencyCols.length > 0) {
+                        const rango = XLSX.utils.decode_range(ws['!ref']);
+                        for (let R = 1; R <= rango.e.r; ++R) {
+                            res.currencyCols.forEach(function (C) {
+                                const refCelda = XLSX.utils.encode_cell({ r: R, c: C });
+                                const celda = ws[refCelda];
+                                if (celda && celda.t === 'n') {
+                                    celda.z = '$#,##0.00';
+                                }
+                            });
+                        }
+                    }
+
+                    if (Array.isArray(res.colWidths) && res.colWidths.length > 0) {
+                        ws['!cols'] = res.colWidths;
+                    }
+
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, res.sheetName || 'Reporte');
+
+                    // bookType: 'biff8' genera .xls binario real (Excel 97-2003) compatible con Aspel SAE
+                    XLSX.writeFile(wb, res.filename || 'Reporte_LAN.xls', { bookType: 'biff8' });
+                } catch (err) {
+                    console.error('Error al construir archivo XLS:', err);
+                    alert("Ocurrió un error al generar el archivo .xls en el navegador.");
+                }
+            },
+            error: function (xhr) {
+                let msg = "Error al consultar el servidor para generar el reporte.";
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                alert(msg);
+            },
+            complete: function () {
+                exportandoExcel = false;
+            }
+        });
+    }
     // >>>============================================== 
     // >>>  VISOR RÁPIDO DE DIRECCIONES SEPARADAS (MODAL)
     // >>>============================================== 

@@ -340,6 +340,7 @@ try {
             $estatus_permitidos = [
                 'Guardado para aprobación',
                 'Autorizada (sin dirección)',
+                'Autorizada (sin dirección)',
                 'Autorizada (información completa)',
                 'No autorizada'
             ];
@@ -376,8 +377,37 @@ try {
                 }
             }
 
-            $stmtUpdate = $pdo->prepare("UPDATE cotizacion SET estatus = ? WHERE id_cotizacion = ?");
-            $stmtUpdate->execute([$nuevo_estatus, $id_cotizacion]);
+            $tzMx = new \DateTimeZone('America/Mexico_City');
+            $fecha_hoy_mx = (new \DateTimeImmutable('now', $tzMx))->format('Y-m-d');
+
+            if (str_starts_with($nuevo_estatus, 'Autorizada')) {
+                $stmtUpdate = $pdo->prepare(
+                    "UPDATE cotizacion 
+                     SET estatus = ?, 
+                         fecha_autorizacion = CASE 
+                             WHEN estatus NOT LIKE 'Autorizada%' AND fecha_autorizacion IS NULL THEN ?
+                             ELSE fecha_autorizacion
+                         END
+                     WHERE id_cotizacion = ?"
+                );
+                $stmtUpdate->execute([$nuevo_estatus, $fecha_hoy_mx, $id_cotizacion]);
+            } else {
+                $stmtUpdate = $pdo->prepare("UPDATE cotizacion SET estatus = ? WHERE id_cotizacion = ?");
+                $stmtUpdate->execute([$nuevo_estatus, $id_cotizacion]);
+            }
+
+            // Limpiar caché de PDF comercial para que se regenere con la fecha de autorización
+            $pdfsAnteriores = glob(__DIR__ . '/../assets/pdf/Cotizaciones/COT_' . $id_cotizacion . '_*.pdf');
+            if ($pdfsAnteriores) {
+                foreach ($pdfsAnteriores as $archivoViejo) {
+                    if (is_file($archivoViejo)) {
+                        unlink($archivoViejo);
+                    }
+                }
+            }
+
+            /* $stmtUpdate = $pdo->prepare("UPDATE cotizacion SET estatus = ? WHERE id_cotizacion = ?");
+            $stmtUpdate->execute([$nuevo_estatus, $id_cotizacion]); */
 
             echo json_encode(['status' => 'success', 'message' => 'El estatus se ha actualizado correctamente.']);
             exit;
@@ -452,10 +482,10 @@ try {
                 exit;
             }
 
-            // ✨ 1. CIBERSEGURIDAD Y LÓGICA DE NEGOCIO: Evaluamos el estado ANTES de guardar
+           /*  // ✨ 1. CIBERSEGURIDAD Y LÓGICA DE NEGOCIO: Evaluamos el estado ANTES de guardar
             $stmt = $pdo->prepare("SELECT ruta_oc, oc_cargada FROM cotizacion WHERE id_cotizacion = ?");
             $stmt->execute([$id_cotizacion]);
-            $datos_actuales = $stmt->fetch(PDO::FETCH_ASSOC);
+            $datos_actuales = $stmt->fetch(PDO::FETCH_ASSOC); */
             
             $ruta_anterior = $datos_actuales['ruta_oc'] ?? null;
             $es_primera_carga = ($datos_actuales['oc_cargada'] !== 'Y'); // Si no estaba en 'Y', es la primera vez

@@ -198,7 +198,7 @@ function saveCotizacion(PDO $pdo, array $datosCotizacion, array$detalles): strin
 // [fn] Obtener las cotizaciones por Usuario Logeado (LAN)
 function obtenerCotizaciones(PDO $pdo, int $id_user_admin): array
 {
-    $sql = "SELECT c.id_cotizacion, c.folio_especial, c.categoria, c.fecha_cot, c.precio_iva AS gran_total, 
+    $sql = "SELECT c.id_cotizacion, c.folio_especial, c.categoria, c.fecha_cot, c.fecha_autorizacion, c.precio_iva AS gran_total, 
                    e.razon_social, u.nombre, u.apellido_pat, c.estatus, c.paqueteria, c.numero_guia, c.fecha_envio,
                    c.fecha_entrega, c.fecha_estimada_recepcion, c.numero_recepcion, c.ruta_oc, c.oc_cargada,
                    pz.nombre_plaza,
@@ -219,7 +219,7 @@ function obtenerCotizaciones(PDO $pdo, int $id_user_admin): array
 // [fn] Obtener las cotizaciones por cliente
 function obtenerCotizacionesCliente(PDO $pdo, int $id_usuario_cliente): array
 {
-    $sql = "SELECT c.id_cotizacion, c.folio_especial, c.categoria, c.fecha_cot, c.precio_iva AS gran_total, 
+    $sql = "SELECT c.id_cotizacion, c.folio_especial, c.categoria, c.fecha_cot, c.fecha_autorizacion, c.precio_iva AS gran_total, 
                    e.razon_social, u.nombre, u.apellido_pat, c.estatus, c.paqueteria, c.numero_guia, c.fecha_envio,
                    c.fecha_entrega, c.fecha_estimada_recepcion, c.numero_recepcion, c.ruta_oc, c.oc_cargada,
                    pz.nombre_plaza,
@@ -270,7 +270,7 @@ function borrarCotizacion(PDO $pdo, int $id_cotizacion): bool
 // &Obtenemos la cotizacion especifica ID (Padre)
 function editarCotizacionporID(PDO $pdo, int $id_cotizacion)
 {
-    $sql = "SELECT id_cotizacion,folio_especial, categoria, Empresa_id, Sucursal_id, Plaza_id, Usuario_admin_id, Usuario_empresa_id, fecha_cot, importe_total, comentarios, precio_iva, porcentaje_iva, tipo_precio, division, estatus, es_temporal,
+    $sql = "SELECT id_cotizacion,folio_especial, categoria, Empresa_id, Sucursal_id, Plaza_id, Usuario_admin_id, Usuario_empresa_id, fecha_cot, fecha_autorizacion, importe_total, comentarios, precio_iva, porcentaje_iva, tipo_precio, division, estatus, es_temporal,
             (SELECT COUNT(*) FROM domicilio_cert_calib dcc WHERE dcc.Cotizacion_id = cotizacion.id_cotizacion) as tiene_dir
             /* (SELECT COUNT(*) FROM domicilio_fiscal df WHERE df.Cotizacion_id = cotizacion.id_cotizacion) as tiene_dir */
             FROM cotizacion
@@ -312,7 +312,101 @@ function updateCotizacion(PDO $pdo, int $id_cotizacion, array $datosCotizacion, 
             $pdo->prepare("DELETE FROM domicilio_envio WHERE Cotizacion_id = ?")->execute([$id_cotizacion]);
         }
 
-        $stmtVerificar = $pdo->prepare("SELECT es_temporal, categoria FROM cotizacion WHERE id_cotizacion = ?");
+        $stmtVerificar = $pdo->prepare("SELECT es_temporal, categoria, estatus, fecha_autorizacion FROM cotizacion WHERE id_cotizacion = ?");
+        $stmtVerificar->execute([$id_cotizacion]);
+        $cotActual = $stmtVerificar->fetch(PDO::FETCH_ASSOC);
+
+        $es_temporal_nuevo = isset($_SESSION['id_usuario_cliente']) ? $cotActual['es_temporal'] : ($datosCotizacion['es_temporal'] ?? $cotActual['es_temporal']);
+        $folio_query = "";
+        $nuevo_folio = "";
+
+        // ✨ LÓGICA DE CONVERSIÓN DE TEMPORAL A NORMAL
+        if ($cotActual['es_temporal'] === 'Y' && $es_temporal_nuevo === 'N') {
+            $categoria = $cotActual['categoria'];
+            $sufijo = '';
+            if ($categoria === 'Nuevo') { $sufijo = '-N'; }
+            elseif ($categoria === 'Usado') { $sufijo = '-U'; }
+            elseif ($categoria === 'Calibracion') { $sufijo = '-CALIB'; }
+
+            $sqlMax = "SELECT folio_especial FROM cotizacion WHERE categoria = :cat AND es_temporal = 'N' AND folio_especial IS NOT NULL FOR UPDATE";
+            $stmtMax = $pdo->prepare($sqlMax);
+            $stmtMax->execute([':cat' => $categoria]);
+            $foliosNormales = $stmtMax->fetchAll(PDO::FETCH_COLUMN);
+
+            $maxNumeroNormal = 0;
+            foreach ($foliosNormales as $folioStr) {
+                $numeroLimpio = preg_replace('/[^0-9]/', '', (string)$folioStr);
+                $numeroEntero = (int)$numeroLimpio;
+                if ($numeroEntero > $maxNumeroNormal) {
+                    $maxNumeroNormal = $numeroEntero;
+                }
+            }
+
+            $siguienteNumero = $maxNumeroNormal + 1;
+            $nuevo_folio = str_pad((string)$siguienteNumero, 5, '0', STR_PAD_LEFT) . $sufijo;
+            $folio_query = ", folio_especial = :nuevo_folio";
+        }
+
+        // 🛡️ BLINDAJE DE FECHA DE AUTORIZACIÓN:
+        // Solo se asigna si pasa de NO autorizada -> Autorizada por primera vez.
+        // Si un Admin edita una cotización ya autorizada (nueva o histórica), jamás se altera.
+        $yaEraAutorizada    = str_starts_with((string)($cotActual['estatus'] ?? ''), 'Autorizada');
+        $seraAutorizada     = str_starts_with((string)($datosCotizacion['estatus'] ?? ''), 'Autorizada');
+        $autorizacion_query = '';
+        $fecha_aut_hoy      = null;
+
+        if (!$yaEraAutorizada && $seraAutorizada && empty($cotActual['fecha_autorizacion'])) {
+            $tzMx = new \DateTimeZone('America/Mexico_City');
+            $fecha_aut_hoy = (new \DateTimeImmutable('now', $tzMx))->format('Y-m-d');
+            $autorizacion_query = ', fecha_autorizacion = :fecha_autorizacion';
+        }
+
+        // 1. Actualizamos el padre (La cotización)
+        $sqlCot = "UPDATE cotizacion 
+                   SET Empresa_id = :empresa_id, 
+                       Sucursal_id = :sucursal_id,
+                       Plaza_id = :plaza_id,
+                       Usuario_empresa_id = :usuario_id, 
+                       importe_total = :importe_total, 
+                       precio_iva = :precio_iva, 
+                       division = :division,
+                       tipo_precio = :tipo_precio,
+                       porcentaje_iva = :porcentaje_iva,
+                       estatus = :estatus,
+                       es_temporal = :es_temporal,
+                       comentarios = :comentarios
+                       $folio_query
+                       $autorizacion_query
+                   WHERE id_cotizacion = :id_cot";
+
+        $stmtCot = $pdo->prepare($sqlCot);
+
+        $paramsUpdate = [
+            ':es_temporal'    => $es_temporal_nuevo,
+            ':empresa_id'     => $datosCotizacion['empresa_id'],
+            ':sucursal_id'    => $datosCotizacion['sucursal_id'],
+            ':plaza_id'       => $datosCotizacion['plaza_id'],
+            ':usuario_id'     => $datosCotizacion['usuario_id'],
+            ':importe_total'  => $datosCotizacion['importe_total'],
+            ':precio_iva'     => $datosCotizacion['precio_iva'],
+            ':porcentaje_iva' => $datosCotizacion['porcentaje_iva'],
+            ':tipo_precio'    => $datosCotizacion['tipo_precio'],
+            ':division'       => $datosCotizacion['division'],
+            ':estatus'        => $datosCotizacion['estatus'],
+            ':comentarios'    => $datosCotizacion['comentarios'],
+            ':id_cot'         => $id_cotizacion
+        ];
+
+        if ($folio_query !== '') {
+            $paramsUpdate[':nuevo_folio'] = $nuevo_folio;
+        }
+        if ($autorizacion_query !== '') {
+            $paramsUpdate[':fecha_autorizacion'] = $fecha_aut_hoy;
+        }
+
+        $stmtCot->execute($paramsUpdate);
+
+        /* $stmtVerificar = $pdo->prepare("SELECT es_temporal, categoria FROM cotizacion WHERE id_cotizacion = ?");
         $stmtVerificar->execute([$id_cotizacion]);
         $cotActual = $stmtVerificar->fetch(PDO::FETCH_ASSOC);
 
@@ -393,7 +487,7 @@ function updateCotizacion(PDO $pdo, int $id_cotizacion, array $datosCotizacion, 
             $paramsUpdate[':nuevo_folio'] = $nuevo_folio;
         }
 
-        $stmtCot->execute($paramsUpdate);
+        $stmtCot->execute($paramsUpdate); */
 
         // 2. ACTUALIZACIÓN DE DETALLES POR ID EXACTO
         $stmtUpdateDetalle = $pdo->prepare("UPDATE detalle_cotizacion SET Product_id = :prod_id, cantidad = :cantidad, precio_unitario = :precio_u, precio_extendido = :precio_ext, desglosar = :desglosar, Sucursal_destino_id = :suc_dest, equipo_id = :eq_id WHERE id_detalle_cot = :id_detalle AND Cotizacion_id = :cot_id");
@@ -466,7 +560,7 @@ function updateCotizacion(PDO $pdo, int $id_cotizacion, array $datosCotizacion, 
 // [fn] Obtener All cotizaciones Admin
 function obtenerTodasLasCotizaciones(PDO $pdo): array
 {
-    $sql = "SELECT c.id_cotizacion, c.folio_especial, c.categoria, c.fecha_cot, c.precio_iva AS gran_total, 
+    $sql = "SELECT c.id_cotizacion, c.folio_especial, c.categoria, c.fecha_cot,c.fecha_autorizacion, c.precio_iva AS gran_total, 
                    e.razon_social, u.nombre, u.apellido_pat, u.apellido_mat,
                    ua.admin_nombre, ua.admin_apell_pat, c.estatus, c.paqueteria, c.numero_guia, c.fecha_envio, 
                    c.fecha_entrega, c.fecha_estimada_recepcion, c.numero_recepcion, c.ruta_oc, c.oc_cargada,
@@ -2103,12 +2197,18 @@ function obtenerReporteExportacion(PDO $pdo, string $estatus = '', string $categ
         $params[':categoria'] = $categoria;
     }
 
-    // Filtro 3: Fecha Exacta (YYYY-MM-DD)
+    // Filtro 3: Fecha Exacta (usa fecha_autorizacion en nuevas autorizadas; fecha_cot en el resto)
     if (!empty($fecha_inicio) && !empty($fecha_fin)) {
+        $whereClause .= " AND COALESCE(c.fecha_autorizacion, c.fecha_cot) BETWEEN :f_inicio AND :f_fin";
+        $params[':f_inicio'] = $fecha_inicio;
+        $params[':f_fin'] = $fecha_fin;
+    }
+    // Filtro 3: Fecha Exacta (YYYY-MM-DD)
+    /* if (!empty($fecha_inicio) && !empty($fecha_fin)) {
         $whereClause .= " AND c.fecha_cot BETWEEN :f_inicio AND :f_fin"; 
         $params[':f_inicio'] = $fecha_inicio; 
         $params[':f_fin'] = $fecha_fin; 
-    }
+    } */
 
     // ✨ NOTA CIBERSEGURIDAD: El Filtro de "Rango de Pedidos" (Folios) se procesará 
     // a nivel PHP (Capa Aplicación) para garantizar compatibilidad con MySQL 5.7+
@@ -2134,7 +2234,7 @@ function obtenerReporteExportacion(PDO $pdo, string $estatus = '', string $categ
     }
 
     $sql = "SELECT 
-                c.folio_especial, c.id_cotizacion, c.fecha_cot, c.porcentaje_iva, c.categoria,
+                c.folio_especial, c.id_cotizacion, c.fecha_cot,c.fecha_autorizacion, c.porcentaje_iva, c.categoria,
                 e.razon_social, pz.nombre_plaza,
                 dc.cantidad, dc.precio_unitario, dc.precio_extendido, dc.equipo_id,
                 pr.clave_product, pr.descripcion_product, pr.puntos_calibracion, pr.estado_product,
